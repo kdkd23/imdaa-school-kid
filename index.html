@@ -490,6 +490,32 @@ body{background:#fff}.content{max-width:none}.main{background:linear-gradient(18
  .pdoc th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .cert{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* ===== المستندات والمطبوعات بهوية الوزارة: أزرق #4d7db3 ← أخضر #4ba46e ===== */
+.ohead,.pdoc .ohead,.cert .ohead{border:0;padding-bottom:16px;position:relative;color:#1d2739}
+.ohead::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;border-radius:4px;background:var(--strip)}
+.ohead .r,.ohead .l{color:#4d7db3}.ohead .cc .sep{width:1px;background:#4d7db3;height:56px;min-height:0;align-self:center}
+.ohead .cc .moe{height:72px;max-width:none}.ohead .cc img:not(.moe){height:66px}
+.ohead::after,.pdoc *,.cert,.cert *,.pstrip{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.psign div{color:#1d2739}.psign b,.pbody b,.pdoc .body b,.pdoc .foot b,.cert b{color:#4d7db3}
+.pdoc{color:#1d2739}
+.pdoc h2{background:var(--strip);color:#fff;border-radius:10px;padding:8px 16px;margin:4px 0 14px;font-size:19px;line-height:1.6}
+.pdoc table.in th,.pdoc table.in td{border:1px solid #9dbad8}
+.pdoc table.in>thead th{background:#4d7db3;color:#fff;font-size:12.5px;font-weight:700;border-color:#4d7db3;border-inline-start-color:#fff;padding:7px 5px}
+.pdoc table.in>thead th:first-child{border-inline-start-color:#4d7db3}
+.pdoc table.in>tbody>tr:nth-child(even)>td{background:#eff5fa}
+.pdoc table.in>thead{border-bottom:3px solid #4ba46e}
+.pdoc table.meta th{background:#e3f1e8;color:#1d2739;font-weight:700}.pdoc table.meta td{background:#fff!important}
+.pdoc td.nb,.mt-tb td:first-child,.pl-tb td:nth-child(2){color:#4d7db3;font-weight:700}
+.pdoc td.nb{font-size:13px}.pdoc .nos td:not(.nb){color:#5a6475}
+.pdoc .sok{color:#1f5a9d;font-weight:700}
+.pdoc .foot{border-top:1px solid #9dbad8;padding-top:12px;line-height:1.9}
+.cert{border:0;padding:4mm;background:var(--strip);min-height:0}
+.cert-in{background:#fff;padding:8mm 11mm;min-height:178mm;display:flex;flex-direction:column;border-radius:3mm}
+.cert-t{color:#4d7db3}.cert{color:#1d2739}
+.pwrap{width:100%;border-collapse:collapse}.pwrap>tbody>tr>td,.pwrap>tfoot>tr>td{padding:0}.pwrap>tfoot .sp{height:9mm}
+@media (max-width:700px){.ohead .cc .moe{height:52px}.ohead .cc img:not(.moe){height:48px}.ohead .cc .sep{height:40px}}
+@media print{.pstrip{height:8px;border-radius:0}.pdoc{padding-bottom:0}.pdoc .ohead .cc .moe,.cert .ohead .cc .moe{height:72px}.pwrap,.pwrap>tbody>tr{break-inside:auto}}
 /* التوقيع داخل النموذج */
 .pv{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#e9e9ee}
 .pv-bar{display:flex;align-items:center;gap:6px;padding:7px 9px;background:#fff;border-bottom:1px solid var(--line)}.pv-bar .btn{min-width:38px;min-height:36px;justify-content:center;font-size:16px}.pv-sp{flex:1}.pv-n{font-size:14px;direction:ltr;min-width:52px;text-align:center}.pv-z{font-size:13px;min-width:42px;display:inline-block}
@@ -633,6 +659,28 @@ function toast(msg, type=''){
   const t = document.createElement('div'); t.className = 'tst ' + type; t.textContent = msg;
   $('#toast').appendChild(t); setTimeout(() => t.remove(), 3200);
 }
+const isNetErr = e => /Failed to fetch|NetworkError|Load failed|network connection was lost|connection appears to be offline/i.test((e && e.message) || String(e || ''));
+const pause = ms => new Promise(r => setTimeout(r, ms));
+/* إعادة المحاولة عند انقطاع الشبكة، للطلبات التي لا يضر تكرارها فقط */
+async function netFetch(url, o = {}){
+  const m = String(o.method || 'GET').toUpperCase(), u = String((url && url.url) || url);
+  const again = m !== 'POST' || /merge-duplicates/.test(new Headers(o.headers || {}).get('prefer') || '') || /\/auth\/v1\/token|\/rpc\/imdaa_(is_setup|school_doc_stats|save_school_settings|public_doc|public_verify|public_form_rows|form_public|form_verify)\b/.test(u);
+  for(let i = 0; ; i++){
+    try{ return await fetch(url, o); }
+    catch(e){ if(!again || i >= 2 || !isNetErr(e) || (o.signal && o.signal.aborted)) throw e; await pause(i ? 1500 : 400); }
+  }
+}
+/* فحص الاتصال: يوضح أي نوع من الطلبات يتوقف */
+async function netCheck(){
+  const probe = async f => { try{ const r = await f(); return r.error && isNetErr(r.error) ? 0 : 1; }catch(e){ return 0; } };
+  const [rd, wr] = await Promise.all([probe(() => sb.from('imdaa_schools').select('id').limit(1)), probe(() => sb.rpc('imdaa_school_doc_stats'))]);
+  const row = (t, v) => `<div class="pitem"><div class="nm">${t}</div><b style="color:var(--${v ? 'ok' : 'dg'})">${v ? 'يعمل' : 'متوقف'}</b></div>`;
+  const m = modal(`<h3>${icon('shield')} لم يصل الطلب إلى الخادم</h3><p style="margin-top:0">أُعيدت المحاولة ولم تنجح، ولم يُضف المستند.</p>
+    <div class="plist">${row('قراءة البيانات', rd)}${row('إرسال البيانات', wr)}${row('إضافة مستند', 0)}</div>
+    <p class="hint">جرّبي شبكة أخرى أو بيانات الجوال، وأوقفي مانع الإعلانات أو VPN. إن استمرت المشكلة فصوّري هذه النافذة.</p>
+    <div class="acts"><button class="btn pri" data-x>إغلاق</button></div>`);
+  m.querySelector('[data-x]').onclick = () => m.remove();
+}
 function errMsg(e){
   const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
   if(/Invalid login credentials/i.test(m)) return 'بيانات الدخول غير صحيحة';
@@ -643,7 +691,7 @@ function errMsg(e){
   if(/form_fields|form_public|form_verify|form_audit|Bucket not found/i.test(m) && /schema cache|does not exist|not found|could not find/i.test(m)) return 'يلزم تشغيل ملف تحديث «التوقيع داخل النموذج» في Supabase أولاً';
   if(/imdaa_(is_setup|setup_school|recover_password|new_recovery_code)/.test(m) && /schema cache|does not exist|could not find/i.test(m)) return 'يلزم تشغيل كود قاعدة البيانات الجديد في Supabase أولاً';
   if(/duplicate key|23505/i.test(m)) return 'القيمة مسجلة مسبقاً';
-  if(/Failed to fetch|NetworkError/i.test(m)) return 'تعذر الاتصال بالخادم، تحققي من الإنترنت';
+  if(isNetErr(e)) return 'انقطع الاتصال بالخادم قبل اكتمال العملية. تحققي من الإنترنت ثم أعيدي المحاولة';
   if(/row-level security/i.test(m)) return 'لا تملكين صلاحية هذا الإجراء';
   return m;
 }
@@ -746,7 +794,7 @@ function headerHTML(st, meta={}){
   if(meta.ref) left += `الرقم: ${esc(meta.ref)}<br>`;
   if(meta.date) left += `التاريخ: ${fmtDate(meta.date)} م<br>الموافق: ${hijri(meta.date)}<br>`;
   if(meta.extra) left += meta.extra;
-  return `<div class="ohead"><div class="r">${lines.map(esc).join('<br>')}</div><div class="cc">${st.logo_url ? `<img src="${esc(st.logo_url)}" alt="">` : ''}</div><div class="l">${left}</div></div>`;
+  return `<div class="ohead"><div class="r">${lines.map(esc).join('<br>')}</div><div class="cc">${moeLogo()}${st.logo_url ? `<i class="sep"></i><img src="${esc(st.logo_url)}" alt="">` : ''}</div><div class="l">${left}</div></div>`;
 }
 function principalHTML(st){
   if(!st.principal_name) return '';
@@ -764,6 +812,20 @@ function attsHTML(list){
   }).join('')}</div>`;
 }
 
+/* ---------- لون التوقيع: يظهر الحبر بالأزرق في العرض والطباعة، والأصل المحفوظ لا يتغير ---------- */
+const INK = '#1f5a9d';
+function inkSig(img){
+  if(img.dataset.ink || !/^data:image\/png/.test(img.src) || img.closest('.ppg') || !img.naturalWidth) return;
+  img.dataset.ink = 1;
+  try{
+    const c = document.createElement('canvas'), w = c.width = img.naturalWidth, h = c.height = img.naturalHeight, x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    const im = x.getImageData(0, 0, w, h), d = im.data, [r, g, b] = [1, 3, 5].map(k => parseInt(INK.substr(k, 2), 16));
+    for(let k = 0; k < d.length; k += 4){ if(!d[k + 3]) continue; const lum = (d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11) / 255; d[k + 3] = d[k + 3] * Math.min(1, (1 - lum) * 1.6); d[k] = r; d[k + 1] = g; d[k + 2] = b; }
+    x.putImageData(im, 0, 0); img.src = c.toDataURL('image/png');
+  }catch(e){}
+}
+document.addEventListener('load', e => { if(e.target.tagName === 'IMG') inkSig(e.target); }, true);
+
 /* ---------- الطباعة ---------- */
 function waitImgs(el){
   const imgs = [...el.querySelectorAll('img')];
@@ -773,20 +835,22 @@ function waitImgs(el){
   ]);
 }
 async function doPrint(html, landscape=false){
-  const pa = $('#printArea'); pa.innerHTML = html;
+  const pa = $('#printArea');
+  /* شريط الهوية أسفل كل صفحة، مع مساحة محجوزة له حتى لا يغطي المحتوى */
+  pa.innerHTML = landscape || /class="pl-h"|class="tc-h"/.test(html) ? html : `<table class="pwrap"><tfoot><tr><td><div class="sp"></div></td></tr></tfoot><tbody><tr><td>${html}</td></tr></tbody></table><div class="pstrip"></div>`;
   $('#pageStyle').textContent = landscape ? '@page{size:A4 landscape;margin:9mm}' : '@page{size:A4;margin:12mm}';
   document.body.classList.add('printing');
-  await waitImgs(pa);
-  setTimeout(() => window.print(), 60);
+  await waitImgs(pa); pa.querySelectorAll('img').forEach(inkSig); await waitImgs(pa);
+  setTimeout(() => window.print(), 80);
 }
 window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); $('#printArea').innerHTML = ''; });
 
 function printCertificate(doc, st, name, signedAt){
-  const html = `<div class="cert">${headerHTML(st, {ref:doc.ref_no, date:doc.doc_date})}
+  const html = `<div class="cert"><div class="cert-in">${headerHTML(st, {ref:doc.ref_no, date:doc.doc_date})}
     <div class="cert-t">${esc(doc.title || 'شهادة شكر وتقدير')}</div>
     <div class="cert-b">${bodyHTML(doc.body, name)}</div>
     <div class="cert-f"><div>تاريخ الاعتماد الإلكتروني<br><b>${signedAt ? fmtDate(signedAt) : fmtDate(doc.doc_date)}</b></div>
-    ${st.principal_name ? `<div style="text-align:center">${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b></div>` : ''}</div></div>`;
+    ${st.principal_name ? `<div style="text-align:center">${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b></div>` : ''}</div></div></div>`;
   doPrint(html, true);
 }
 function printDocument(doc, st, signer, sigs, withUn){
@@ -794,6 +858,7 @@ function printDocument(doc, st, signer, sigs, withUn){
   const atts = (doc.attachments || []);
   const html = `<div class="pdoc">${headerHTML(st, {ref:doc.ref_no, date:doc.doc_date})}
     <h2>${esc(typeLabel(doc))}: ${esc(doc.title)}</h2>
+    ${doc.party ? `<table class="meta in" style="margin-bottom:12px"><tr><th>${esc((TYPES[doc.doc_type] || {}).party || 'الجهة')}</th><td>${esc(doc.party)}</td></tr></table>` : ''}
     <div class="body">${bodyHTML(doc.body, signer && signer.name)}</div>
     ${atts.length ? `<p><b>الشواهد والمرفقات:</b><br>${atts.map((a, i) => `${i + 1}. ${esc(a.name || a.url)}`).join('<br>')}</p>` : ''}
     <div class="foot"><div>${signer ? `وقّعت إلكترونياً: <b>${esc(signer.name)}</b><br>${fmtDT(signer.signed_at)}` : ''}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`;
@@ -806,16 +871,16 @@ function printLog(doc, sigs, withUnsigned){
   const unsigned = elig.filter(e => !signedIds.has(e.id));
   const sorted = [...sigs].sort((a, b) => new Date(a.signed_at) - new Date(b.signed_at));
   let n = 0;
-  const rows = sorted.map(s => `<tr><td>${++n}</td><td style="text-align:right">${esc(s.signer_name)}</td><td>${esc(s.signer_national_id)}</td><td>${esc(s.signer_job || '')}</td><td>${fmtDT(s.signed_at)}</td><td>${s.signature_image ? `<img src="${s.signature_image}">` : 'موقّع إلكترونياً ✓'}</td></tr>`).join('')
-    + (withUnsigned ? unsigned.map(e => `<tr class="nos"><td>${++n}</td><td style="text-align:right">${esc(e.name)}</td><td>${esc(e.national_id)}</td><td>${esc(e.job_title || '')}</td><td>—</td><td>لم توقّع</td></tr>`).join('') : '');
+  const rows = sorted.map(s => `<tr><td>${++n}</td><td class="nb" style="text-align:right">${esc(s.signer_name)}</td><td>${esc(s.signer_national_id)}</td><td>${esc(s.signer_job || '')}</td><td>${fmtDT(s.signed_at)}</td><td>${s.signature_image ? `<img src="${s.signature_image}">` : '<span class="sok">موقّع إلكترونياً ✓</span>'}</td></tr>`).join('')
+    + (withUnsigned ? unsigned.map(e => `<tr class="nos"><td>${++n}</td><td class="nb" style="text-align:right">${esc(e.name)}</td><td>${esc(e.national_id)}</td><td>${esc(e.job_title || '')}</td><td>—</td><td>لم توقّع</td></tr>`).join('') : '');
   const total = Math.max(elig.length, sigs.length);
   const html = `<div class="pdoc">${headerHTML(st, {ref:doc.ref_no, date:todayISO()})}
     <h2>سجل التوقيعات الإلكترونية</h2>
-    <table class="meta" style="margin-bottom:12px"><tr><th>نوع المستند</th><td>${esc(typeLabel(doc))}</td><th>رقم المستند</th><td>${esc(doc.ref_no || '—')}</td></tr>
+    <table class="meta in" style="margin-bottom:12px"><tr><th>نوع المستند</th><td>${esc(typeLabel(doc))}</td><th>رقم المستند</th><td>${esc(doc.ref_no || '—')}</td></tr>
     <tr><th>العنوان</th><td colspan="3">${esc(doc.title)}</td></tr>
     <tr><th>تاريخ المستند</th><td>${fmtDate(doc.doc_date)}</td><th>الحالة</th><td>${stLabel(doc.status)}</td></tr>
     <tr><th>المستهدفات</th><td>${total}</td><th>الموقّعات</th><td>${sigs.length} (${pct(sigs.length, total)}%)</td></tr></table>
-    <table><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني</th><th>الوظيفة</th><th>تاريخ ووقت التوقيع</th><th style="width:18%">التوقيع</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد توقيعات</td></tr>'}</tbody></table>
+    <table class="in"><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني</th><th>الوظيفة</th><th>تاريخ ووقت التوقيع</th><th style="width:18%">التوقيع</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد توقيعات</td></tr>'}</tbody></table>
     <div class="foot"><div>تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`;
   doPrint(html);
 }
@@ -1002,9 +1067,9 @@ function newFormDetails(type, variant){
 }
 function printEmployees(list){
   const st = settings();
-  const rows = list.map((e, i) => `<tr><td>${i + 1}</td><td style="text-align:right">${esc(e.name)}</td><td>${esc(e.national_id)}</td><td>${esc(e.phone || '—')}</td><td>${esc(e.job_title || '—')}</td><td>${e.active ? 'نشطة' : 'موقوفة'}</td></tr>`).join('');
+  const rows = list.map((e, i) => `<tr><td>${i + 1}</td><td class="nb" style="text-align:right">${esc(e.name)}</td><td>${esc(e.national_id)}</td><td>${esc(e.phone || '—')}</td><td>${esc(e.job_title || '—')}</td><td>${e.active ? 'نشطة' : 'موقوفة'}</td></tr>`).join('');
   doPrint(`<div class="pdoc">${headerHTML(st, {date:todayISO()})}<h2>قائمة الموظفات</h2>
-    <table><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني (رقم الهوية)</th><th>رقم الجوال</th><th>الوظيفة</th><th>الحالة</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد موظفات</td></tr>'}</tbody></table>
+    <table class="in"><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني (رقم الهوية)</th><th>رقم الجوال</th><th>الوظيفة</th><th>الحالة</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد موظفات</td></tr>'}</tbody></table>
     <div class="foot"><div>العدد: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`);
 }
 
@@ -1063,7 +1128,7 @@ function setupPad(c){
   const ctx = c.getContext('2d'); let drawing = false, empty = true, last = null;
   const r = c.getBoundingClientRect(); const dpr = Math.min(2, window.devicePixelRatio || 1);
   c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineWidth = 2.3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#0a1a3a';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.lineWidth = 2.3; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = INK;
   const pos = e => { const b = c.getBoundingClientRect(); return {x:e.clientX - b.left, y:e.clientY - b.top}; };
   c.addEventListener('pointerdown', e => { drawing = true; last = pos(e); try{ c.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); });
   c.addEventListener('pointermove', e => { if(!drawing) return; const p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; empty = false; e.preventDefault(); });
@@ -1160,6 +1225,7 @@ async function loadSchoolData(){
     sb.from('imdaa_documents').select('*').order('created_at', { ascending: false }),
     loadStats()
   ]);
+  if(e.error || d.error) toast('تعذر تحميل البيانات: ' + errMsg(e.error || d.error), 'err');
   S.employees = e.data || []; S.docs = (d.data || []).map(x => ({ ...x, attachments: x.attachments || [], recipients: x.recipients || [] }));
 }
 async function loadStats(){
@@ -1385,8 +1451,13 @@ async function newDoc(type, custom){
   if(type === 'other' && !custom) return chooseTypeModal('other');
   if(type === 'plc' && !custom) return choosePlc();
   const T = TYPES[type] || TYPES.other;
-  const { data, error } = await sb.from('imdaa_documents').insert({ school_id: S.school.id, doc_type: type, custom_type: type === 'other' ? custom : null, title: '', body: T.body || '', doc_date: todayISO(), ref_no: nextRefNo(type), require_drawn: true, ...(isForm({ doc_type: type }) ? { details: newFormDetails(type, custom), audience: 'selected' } : {}) }).select().single();
-  if(error) return toast(errMsg(error), 'err');
+  const rec = { id: newUuid(), school_id: S.school.id, doc_type: type, custom_type: type === 'other' ? custom : null, title: '', body: T.body || '', doc_date: todayISO(), ref_no: nextRefNo(type), require_drawn: true, ...(isForm({ doc_type: type }) ? { details: newFormDetails(type, custom), audience: 'selected' } : {}) };
+  let { data, error } = await sb.from('imdaa_documents').upsert(rec).select().single();
+  if(error && isNetErr(error)){ /* طريقة ثانية: إضافة دون انتظار نسخة، ثم قراءة المستند */
+    const a = await sb.from('imdaa_documents').upsert(rec);
+    if(a.error) error = a.error; else ({ data, error } = await sb.from('imdaa_documents').select('*').eq('id', rec.id).single());
+  }
+  if(error) return isNetErr(error) ? netCheck() : toast(errMsg(error), 'err');
   data.attachments = data.attachments || []; data.recipients = data.recipients || [];
   S.docs.unshift(data); go('#/d/' + data.id);
 }
@@ -1600,8 +1671,12 @@ async function renderFormDoc(doc){
       const bytes = new Uint8Array(await file.arrayBuffer()); await needPdfLib(); let n;
       try{ const t = await PDFLib.PDFDocument.load(bytes.slice(0)); n = t.getPageCount(); await t.save(); const p = await openPdf(bytes); p.destroy(); }
       catch(e){ if(/مكتبة/.test(e.message)) throw e; throw new Error(/encrypt|password/i.test(e.message + e.name) ? 'الملف محمي بكلمة مرور أو تشفير. احفظيه نسخة غير محمية ثم ارفعيه' : 'الملف تالف أو ليس PDF صالحاً'); }
-      const path = `${S.school.id}/forms/${doc.id}/${newUuid()}.pdf`, old = formOf(doc);
-      const { error } = await sb.storage.from(FORM_BUCKET).upload(path, new Blob([bytes], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false }); if(error) throw error;
+      const old = formOf(doc); let path;
+      for(let i = 0; ; i++){
+        path = `${S.school.id}/forms/${doc.id}/${newUuid()}.pdf`;
+        const { error } = await sb.storage.from(FORM_BUCKET).upload(path, new Blob([bytes], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false });
+        if(!error) break; if(i >= 2 || !isNetErr(error)) throw error; await pause(800);
+      }
       const det = { ...doc.details, form: { path, name: file.name, pages: n, size: file.size, sha256: await sha256Hex(bytes) } };
       const u = await sb.from('imdaa_documents').update({ details: det }).eq('id', doc.id); if(u.error) throw u.error;
       _formBytes.set(path, bytes); doc.details = det; if(!(doc.title || '').trim()) doc.title = file.name.replace(/\.pdf$/i, '');
@@ -1725,7 +1800,7 @@ async function renderFormSign(token, doc, st){
     if($('.fsign') || me.signed) return; const n = mine().length;
     const m = modal(`<h3>${icon('edit')} توقيع ${esc(me.name)}</h3><div class="fsign"><canvas aria-label="مساحة رسم التوقيع"></canvas><i>وقّعي بإصبعك أو بالقلم</i></div><div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn sm" data-u>تراجع</button><button class="btn sm" data-c>مسح</button></div>
       <label class="ack"><input type="checkbox" data-k> <span>اطلعتُ على النموذج كاملاً، وأوافق على وضع توقيعي هذا في ${n > 1 ? `خاناتي الـ${n} داخله` : 'خانتي داخله'}.</span></label><div class="acts"><button class="btn ok" data-ok>${icon('check')} اعتماد التوقيع</button><button class="btn" data-x>إلغاء</button></div>`, { sticky: true });
-    const c = m.querySelector('canvas'), pad = new SignaturePad(c, { minWidth: 1, maxWidth: 3, penColor: '#12235a' }), hint = m.querySelector('.fsign i'); let w0 = 0;
+    const c = m.querySelector('canvas'), pad = new SignaturePad(c, { minWidth: 1, maxWidth: 3, penColor: INK }), hint = m.querySelector('.fsign i'); let w0 = 0;
     const fit = () => { const r = c.getBoundingClientRect(); if(!r.width || Math.abs(r.width - w0) < 1) return; const k = w0 ? r.width / w0 : 1, d = pad.toData(), dpr = Math.max(1, Math.min(3, devicePixelRatio || 1)); w0 = r.width; c.width = r.width * dpr; c.height = r.height * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); pad.clear(); if(d.length) pad.fromData(d.map(s => ({ ...s, points: s.points.map(p => ({ ...p, x: p.x * k, y: p.y * k })) }))); };
     fit(); const ro = new ResizeObserver(fit); ro.observe(c); pad.addEventListener('beginStroke', () => { hint.hidden = true; });
     const shutM = () => { ro.disconnect(); pad.off(); m.remove(); };
@@ -1798,10 +1873,10 @@ async function renderDashboard(){
 function printIndex(type, list, range){
   const st = settings(), T = TYPES[type] || TYPES.other;
   const rows = list.map((d, i) => { const a = S.stats[d.id] || 0, b = docEligibleCount(d);
-    return `<tr><td>${i + 1}</td><td>${esc(d.ref_no || '—')}</td><td>${fmtDate(d.doc_date)}</td>${type === 'other' ? `<td>${esc(typeLabel(d))}</td>` : ''}<td style="text-align:right">${esc(d.title || 'بدون عنوان')}</td>${T.party ? `<td>${esc(d.party || '—')}</td>` : ''}<td>${(d.attachments || []).length || '—'}</td><td>${stLabel(d.status)}</td><td>${d.status === 'draft' ? '—' : `${a} / ${b}`}</td></tr>`; }).join('');
+    return `<tr><td>${i + 1}</td><td>${esc(d.ref_no || '—')}</td><td>${fmtDate(d.doc_date)}</td>${type === 'other' ? `<td>${esc(typeLabel(d))}</td>` : ''}<td class="nb" style="text-align:right">${esc(d.title || 'بدون عنوان')}</td>${T.party ? `<td>${esc(d.party || '—')}</td>` : ''}<td>${(d.attachments || []).length || '—'}</td><td>${stLabel(d.status)}</td><td>${d.status === 'draft' ? '—' : `${a} / ${b}`}</td></tr>`; }).join('');
   doPrint(`<div class="pdoc">${headerHTML(st, {date:todayISO()})}
     <h2>فهرس ${esc(T.plural)}${range ? `<br><span style="font-size:13px;font-weight:500">${range}</span>` : ''}</h2>
-    <table><thead><tr><th style="width:5%">م</th><th>رقم القيد</th><th>التاريخ</th>${type === 'other' ? '<th>النوع</th>' : ''}<th>الموضوع</th>${T.party ? `<th>${T.party}</th>` : ''}<th>الشواهد</th><th>الحالة</th><th>الموقّعات / المستهدفات</th></tr></thead>
+    <table class="in"><thead><tr><th style="width:5%">م</th><th>رقم القيد</th><th>التاريخ</th>${type === 'other' ? '<th>النوع</th>' : ''}<th>الموضوع</th>${T.party ? `<th>${T.party}</th>` : ''}<th>الشواهد</th><th>الحالة</th><th>الموقّعات / المستهدفات</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="9">لا توجد قيود</td></tr>`}</tbody></table>
     <div class="foot"><div>عدد القيود: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`);
 }
@@ -2528,7 +2603,7 @@ async function init(){
     app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px">${icon('shield', 44)}<h2>${PLATFORM_NAME}</h2><p class="mut">${!window.supabase ? 'تعذر تحميل مكتبة الاتصال. تحققي من الإنترنت.' : 'لم يُضبط الاتصال بقاعدة البيانات بعد.'}</p></div></div>`;
     return;
   }
-  else sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
+  else sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: netFetch } });
   if(!signTokenFromUrl()){
     app.innerHTML = `<div class="empty" style="padding-top:30vh">جاري التحميل…</div>`;
     S.checked = true;
