@@ -557,9 +557,18 @@ const TYPES = {
 };
 function typeLabel(doc){ const t = doc.doc_type || doc.type; if(t === 'other') return (doc.custom_type || '').trim() || 'مستند'; return (TYPES[t] || TYPES.other).label; }
 function typeObj(doc){ const t = doc.doc_type || doc.type; if(t === 'other') return 'هذا المستند'; return (TYPES[t] || TYPES.other).obj; }
-const schoolEmail = mno => `${onlyDigits(mno)}@${AUTH_DOMAIN}`;
-const ownerEmail = u => `owner.${String(u).trim().toLowerCase()}@${AUTH_DOMAIN}`;
+const loginEmail = nid => `${onlyDigits(nid)}@${AUTH_DOMAIN}`;
 function phoneNorm(p){ let d = onlyDigits(p); if(!d) return ''; if(d.startsWith('00')) d = d.slice(2); if(d.startsWith('966')) d = '0' + d.slice(3); if(d.startsWith('5') && d.length === 9) d = '0' + d; return d; }
+const LEAD = 'مسؤول المنصة';
+const TITLES = ['مديرة المدرسة','مدير المدرسة','قائدة المدرسة','قائد المدرسة','وكيلة المدرسة','وكيل المدرسة'];
+/* قائمة «المسمى الوظيفي» مع خيار كتابة مسمى آخر */
+function titleField(v, attr=''){
+  const other = !!v && !TITLES.includes(v);
+  return `<div class="fld"><label class="lb" for="jt">المسمى الوظيفي</label><select class="in" id="jt" ${attr}><option value="">اختاري المسمى</option>${TITLES.map(t => `<option${t === v ? ' selected' : ''}>${t}</option>`).join('')}<option value="__o"${other ? ' selected' : ''}>مسمى آخر…</option></select>
+    <input class="in" id="jtO" placeholder="اكتبي المسمى الوظيفي" value="${other ? esc(v) : ''}" style="margin-top:8px" ${other ? '' : 'hidden'}></div>`;
+}
+const titleValue = () => { const v = $('#jt').value; return v === '__o' ? $('#jtO').value.trim() : v; };
+const nameLabel = t => t ? 'اسم ' + t : 'الاسم';
 const JOBS = ['قائدة المدرسة','وكيلة','معلمة','مرشدة طلابية','موجهة صحية','رائدة نشاط','محضرة مختبر','إدارية','أمينة مصادر تعلم','حارسة','مستخدمة'];
 
 let sb = null;
@@ -632,6 +641,7 @@ function errMsg(e){
   if(/Email not confirmed/i.test(m)) return 'البريد غير مؤكد — عطّلي خيار Confirm email في Supabase';
   if(/details|external_school/.test(m) && /column|schema cache/i.test(m)) return 'يلزم تشغيل ملف تحديث قاعدة البيانات (الاجتماعات ومجتمعات التعلم) في Supabase أولاً';
   if(/form_fields|form_public|form_verify|form_audit|Bucket not found/i.test(m) && /schema cache|does not exist|not found|could not find/i.test(m)) return 'يلزم تشغيل ملف تحديث «التوقيع داخل النموذج» في Supabase أولاً';
+  if(/imdaa_(is_setup|setup_school|recover_password|new_recovery_code)/.test(m) && /schema cache|does not exist|could not find/i.test(m)) return 'يلزم تشغيل كود قاعدة البيانات الجديد في Supabase أولاً';
   if(/duplicate key|23505/i.test(m)) return 'القيمة مسجلة مسبقاً';
   if(/Failed to fetch|NetworkError/i.test(m)) return 'تعذر الاتصال بالخادم، تحققي من الإنترنت';
   if(/row-level security/i.test(m)) return 'لا تملكين صلاحية هذا الإجراء';
@@ -740,7 +750,7 @@ function headerHTML(st, meta={}){
 }
 function principalHTML(st){
   if(!st.principal_name) return '';
-  return `<div class="psign"><div>${esc(st.principal_title || 'قائدة المدرسة')}</div><b>${esc(st.principal_name)}</b></div>`;
+  return `<div class="psign"><div>${esc(st.principal_title || LEAD)}</div><b>${esc(st.principal_name)}</b></div>`;
 }
 function bodyHTML(body, name){
   return esc(body || '').replace(/\{الاسم\}/g, name ? `<b>${esc(name)}</b>` : '<span class="ph">اسم الموظفة</span>');
@@ -776,7 +786,7 @@ function printCertificate(doc, st, name, signedAt){
     <div class="cert-t">${esc(doc.title || 'شهادة شكر وتقدير')}</div>
     <div class="cert-b">${bodyHTML(doc.body, name)}</div>
     <div class="cert-f"><div>تاريخ الاعتماد الإلكتروني<br><b>${signedAt ? fmtDate(signedAt) : fmtDate(doc.doc_date)}</b></div>
-    ${st.principal_name ? `<div style="text-align:center">${esc(st.principal_title || 'قائدة المدرسة')}<br><b>${esc(st.principal_name)}</b></div>` : ''}</div></div>`;
+    ${st.principal_name ? `<div style="text-align:center">${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b></div>` : ''}</div></div>`;
   doPrint(html, true);
 }
 function printDocument(doc, st, signer, sigs, withUn){
@@ -786,7 +796,7 @@ function printDocument(doc, st, signer, sigs, withUn){
     <h2>${esc(typeLabel(doc))}: ${esc(doc.title)}</h2>
     <div class="body">${bodyHTML(doc.body, signer && signer.name)}</div>
     ${atts.length ? `<p><b>الشواهد والمرفقات:</b><br>${atts.map((a, i) => `${i + 1}. ${esc(a.name || a.url)}`).join('<br>')}</p>` : ''}
-    <div class="foot"><div>${signer ? `وقّعت إلكترونياً: <b>${esc(signer.name)}</b><br>${fmtDT(signer.signed_at)}` : ''}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || 'قائدة المدرسة')}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`;
+    <div class="foot"><div>${signer ? `وقّعت إلكترونياً: <b>${esc(signer.name)}</b><br>${fmtDT(signer.signed_at)}` : ''}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`;
   doPrint(html);
 }
 function printLog(doc, sigs, withUnsigned){
@@ -806,7 +816,7 @@ function printLog(doc, sigs, withUnsigned){
     <tr><th>تاريخ المستند</th><td>${fmtDate(doc.doc_date)}</td><th>الحالة</th><td>${stLabel(doc.status)}</td></tr>
     <tr><th>المستهدفات</th><td>${total}</td><th>الموقّعات</th><td>${sigs.length} (${pct(sigs.length, total)}%)</td></tr></table>
     <table><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني</th><th>الوظيفة</th><th>تاريخ ووقت التوقيع</th><th style="width:18%">التوقيع</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد توقيعات</td></tr>'}</tbody></table>
-    <div class="foot"><div>تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || 'قائدة المدرسة')}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`;
+    <div class="foot"><div>تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`;
   doPrint(html);
 }
 
@@ -916,7 +926,7 @@ function plcLeadHTML(doc, st, d, full, rows, count, extra, o){
 }
 function plcTeachHTML(doc, st, d, full, rows, count, extra, o){
   const pad = full ? Math.max(0, 6 - rows.length) : 0, L = [st.line1, st.line2, st.line3, st.line4].filter(x => x && String(x).trim());
-  const lead = st.principal_title || 'قائدة المدرسة', boss = d.approver_name || st.principal_name || '';
+  const lead = st.principal_title || LEAD, boss = d.approver_name || st.principal_name || '';
   return `<div class="fm cmp tch"><div class="tc-h"><div>${L.map(esc).join('<br>')}</div>${moeLogo(1)}<i></i></div><div class="tc-t">تقرير مجتمع مهني</div>
     <div class="pl-s two"><span>تقرير جلسات مجتمعات التعلم المهنية</span><span>رقم الجلسة ( ${esc(d.session_no || '')} )</span></div>
     <div class="pl-g"><b>موضوع الجلسة</b><span>${esc(doc.title)}</span><b>أوعية وأدوات التطوير المهني</b><span>${esc(d.vessel || '')}</span>
@@ -930,7 +940,7 @@ function plcTeachHTML(doc, st, d, full, rows, count, extra, o){
     <div class="keep"><div class="pl-s">موعد الجلسة القادمة</div>
     <div class="pl-g"><b>اليوم</b><span>${weekday(d.next_date)}</span><b>التاريخ</b><span>${hijriNum(d.next_date)}</span><b>مقر التنفيذ</b><span>${esc(d.next_place || '')}</span><b>الموضوع</b><span>${esc(d.next_topic || '')}</span></div></div>
     ${full ? `<div class="keep"><div class="pl-s">توقيع الجهة المنفذة</div><div class="tc-s"><div><b>اسم المنفذة</b><span>${esc(d.executor_name || '')}</span><b>التوقيع</b><span class="s">${plcSign(doc, o, 'executor')}</span></div><i></i><div><b>اسم ${esc(lead)}</b><span>${esc(boss)}</span><b>التوقيع</b><span class="s">${plcSign(doc, o, 'approver')}</span></div></div></div>` : ''}
-    <div class="tc-f"><span>${d.vice_name ? `وكيلة الشؤون التعليمية : ${esc(d.vice_name)}` : ''}</span><span>${boss ? `${esc(/مدير/.test(lead) ? lead : 'مديرة المدرسة')} : ${esc(boss)}` : ''}</span></div></div>`;
+    <div class="tc-f"><span>${d.vice_name ? `وكيلة الشؤون التعليمية : ${esc(d.vice_name)}` : ''}</span><span>${boss ? `${esc(lead)} : ${esc(boss)}` : ''}</span></div></div>`;
 }
 function tcLines(t, n){ const l = lines(t); return l.map(x => `<div>- ${esc(x)}</div>`).join('') + '<div>&nbsp;</div>'.repeat(Math.max(0, n - l.length)); }
 function printForm(doc, st, o){
@@ -948,7 +958,7 @@ function formEditHTML(doc, L){
   const extra = `<div class="fld"><label class="lb">نص إضافي (اختياري)</label><textarea class="in" data-f="body" rows="3" ${dis}>${esc(doc.body)}</textarea></div>`;
   if(doc.doc_type === 'meeting') return `${inp('committee', 'اسم اللجنة أو الفريق', 'placeholder="مثال: لجنة التوجيه الطلابي"')}
     <div class="grid2">${inp('place', 'مقر الاجتماع', 'list="plDL" placeholder="عن بعد / غرفة الاجتماعات"')}${inp('time', 'وقت الاجتماع', 'type="time"')}${inp('target', 'الفئة المستهدفة', 'placeholder="أعضاء اللجنة"')}${cnt}</div>
-    <datalist id="plDL"><option value="عن بعد"><option value="غرفة الاجتماعات"><option value="غرفة المعلمات"><option value="مكتب المديرة"></datalist>
+    <datalist id="plDL"><option value="عن بعد"><option value="غرفة الاجتماعات"><option value="غرفة المعلمات"><option value="مكتب الإدارة"></datalist>
     ${area('agenda', 'جدول الأعمال وما تمت مناقشته', 'استعراض تقرير منصة مدرستي')}${area('recs', 'التوصيات', 'متابعة يومية لدخول الطالبات')}${extra}`;
   const lead = isLead(doc);
   const person = (k, l) => `<div class="fld"><label class="lb">${l}</label><select class="in" data-p="${k}" ${dis}><option value="">اسم مكتوب (توقيع ورقي)</option>${S.employees.filter(e => e.active || e.id === d[k + '_id']).map(e => `<option value="${e.id}" ${d[k + '_id'] === e.id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>
@@ -959,7 +969,7 @@ function formEditHTML(doc, L){
     <datalist id="vsDL">${VESSELS.map(v => `<option value="${v}">`).join('')}</datalist>
     ${area('goals', 'أهداف الجلسة', 'الهدف الأول', 4)}${area('results', 'نتائج الجلسة', 'النتيجة الأولى')}${extra}
     ${lead ? `<div class="grid2">${inp('dept', 'السطر الثاني في الترويسة')}${inp('scope', 'السطر الثالث في الترويسة')}</div>` : `<label class="lb">موعد الجلسة القادمة</label><div class="grid3">${inp('next_date', 'التاريخ', 'type="date"')}${inp('next_place', 'مقر التنفيذ')}${inp('next_topic', 'الموضوع')}</div>${inp('vice_name', 'وكيلة الشؤون التعليمية (تظهر أسفل التقرير)')}`}
-    <div class="grid2">${person('executor', 'اسم المنفذة')}${person('approver', lead ? 'مشرفة الفريق التنفيذي' : esc(settings().principal_title || 'قائدة المدرسة'))}</div>
+    <div class="grid2">${person('executor', 'اسم المنفذة')}${person('approver', lead ? 'مشرفة الفريق التنفيذي' : esc(settings().principal_title || LEAD))}</div>
     <div class="hint">عند اختيار الاسم من الموظفات يظهر توقيعها الإلكتروني في خانتها تلقائياً. صاحبة خانة الاعتماد لا تُحسب ضمن الحاضرات.</div>`;
 }
 function membersHTML(doc){
@@ -995,7 +1005,7 @@ function printEmployees(list){
   const rows = list.map((e, i) => `<tr><td>${i + 1}</td><td style="text-align:right">${esc(e.name)}</td><td>${esc(e.national_id)}</td><td>${esc(e.phone || '—')}</td><td>${esc(e.job_title || '—')}</td><td>${e.active ? 'نشطة' : 'موقوفة'}</td></tr>`).join('');
   doPrint(`<div class="pdoc">${headerHTML(st, {date:todayISO()})}<h2>قائمة الموظفات</h2>
     <table><thead><tr><th style="width:5%">م</th><th>الاسم</th><th>السجل المدني (رقم الهوية)</th><th>رقم الجوال</th><th>الوظيفة</th><th>الحالة</th></tr></thead><tbody>${rows || '<tr><td colspan="6">لا توجد موظفات</td></tr>'}</tbody></table>
-    <div class="foot"><div>العدد: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || 'قائدة المدرسة')}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`);
+    <div class="foot"><div>العدد: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b>` : ''}</div></div></div>`);
 }
 
 /* ---------- الإرسال برسائل الجوال وواتساب ---------- */
@@ -1137,16 +1147,12 @@ async function renderSign(token){
 /* =================== الدخول والتسجيل =================== */
 async function loadAccount(user){
   S.user = user; S.role = null; S.school = null;
-  const [{ data: own }, { data: sch, error: schErr }] = await Promise.all([
-    sb.rpc('imdaa_is_owner'),
-    sb.from('imdaa_schools').select('*').eq('user_id', user.id).maybeSingle()
-  ]);
-  if(own){ S.role = 'owner'; return; }
+  const { data: sch, error: schErr } = await sb.from('imdaa_schools').select('*').eq('user_id', user.id).maybeSingle();
   if(schErr){ S.role = 'error'; S.loadError = errMsg(schErr) + (schErr.code ? ` (${schErr.code})` : ''); return; }
   if(!sch){ S.role = 'noschool'; return; }
   sch.settings = sch.settings || {};
-  S.school = sch; S.role = sch.status === 'active' ? 'school' : sch.status;
-  if(S.role === 'school') await loadSchoolData();
+  S.school = sch; S.role = 'school'; S.ready = true;
+  await loadSchoolData();
 }
 async function loadSchoolData(){
   const [e, d] = await Promise.all([
@@ -1176,116 +1182,96 @@ async function logout(){
   go('#/');
 }
 
-function authFields(mode, ownerExists){
-  const pw = (n='pass', l='كلمة المرور', ac='current-password') => `<div class="fld"><label class="lb">${l}</label><input class="in" type="password" name="${n}" required autocomplete="${ac}"></div>`;
-  if(mode === 'login') return `
-    <div class="fld"><label class="lb">الرقم الوزاري للمدرسة</label><input class="in" name="ident" required inputmode="numeric" autocomplete="username" style="direction:ltr;text-align:right"></div>
-    ${pw()}`;
-  const schoolFields = `
-    <div class="fld"><label class="lb">اسم المدرسة</label><input class="in" name="name" required></div>
-    <div class="grid2"><div class="fld"><label class="lb">الرقم الوزاري</label><input class="in" name="mno" required inputmode="numeric"></div>
-    <div class="fld"><label class="lb">اسم مديرة النظام</label><input class="in" name="admin" required></div></div>
-    <div class="fld"><label class="lb">السجل المدني لمديرة النظام</label><input class="in" name="nid" required inputmode="numeric" maxlength="10"></div>`;
-  if(mode === 'register') return schoolFields + `<div class="grid2">${pw('pass', 'كلمة المرور', 'new-password')}${pw('pass2', 'تأكيد كلمة المرور', 'new-password')}</div>`;
-  if(mode === 'complete') return schoolFields;
-  /* owner */
-  return `<div class="fld"><label class="lb">اسم المستخدم للمالك</label><input class="in" name="user" required autocomplete="username" style="direction:ltr;text-align:right" placeholder="admin"></div>
-    ${ownerExists ? pw() : `<div class="grid2">${pw('pass', 'كلمة المرور', 'new-password')}${pw('pass2', 'تأكيد كلمة المرور', 'new-password')}</div>`}`;
+const pwField = (n='pass', l='كلمة المرور', ac='current-password') => `<div class="fld"><label class="lb">${l}</label><input class="in" type="password" name="${n}" required autocomplete="${ac}"></div>`;
+const nidField = `<div class="fld"><label class="lb">السجل المدني</label><input class="in" name="nid" required inputmode="numeric" maxlength="10" autocomplete="username" style="direction:ltr;text-align:right"></div>`;
+function authFields(mode){
+  const two = `<div class="grid2">${pwField('pass', mode === 'recover' ? 'كلمة المرور الجديدة' : 'كلمة المرور', 'new-password')}${pwField('pass2', 'تأكيد كلمة المرور', 'new-password')}</div>`;
+  if(mode === 'login') return nidField + pwField();
+  if(mode === 'recover') return nidField + `<div class="fld"><label class="lb">رمز الاسترجاع</label><input class="in" name="code" required autocomplete="off" style="direction:ltr;text-align:right"></div>` + two;
+  return `<div class="fld"><label class="lb">اسم المدرسة</label><input class="in" name="name" required></div>
+    ${titleField('')}
+    <div class="fld"><label class="lb" id="nmL">${nameLabel('')}</label><input class="in" name="admin" required autocomplete="name"></div>
+    ${nidField}${two}`;
 }
-function validateSchool(f){
-  if(!f.name.trim()) return 'أدخلي اسم المدرسة';
-  if(!onlyDigits(f.mno)) return 'أدخلي الرقم الوزاري';
-  if(!f.admin.trim()) return 'أدخلي اسم مديرة النظام';
-  if(onlyDigits(f.nid).length !== 10) return 'السجل المدني يجب أن يكون 10 أرقام';
-  return '';
+/* هل أُعدّت المنصة؟ */
+async function checkReady(){
+  const { data, error } = await sb.rpc('imdaa_is_setup');
+  if(!error) S.ready = !!data;
+  return error;
 }
 async function renderAuth(mode){
   applyTheme(null);
   stopRefresh(); app.onclick = null; app.oninput = null; app.onchange = null;
   document.title = PLATFORM_NAME + ' — ' + PLATFORM_SUB;
-  if(!['login','register','owner'].includes(mode)) mode = 'login';
-  let ownerExists = S.ownerExists !== false;
-  if(S.ownerExists === undefined){
-    sb.rpc('imdaa_owner_exists').then(({ data, error }) => {
-      if(error) return; S.ownerExists = !!data;
-      if(!S.ownerExists && !S.user && (location.hash.split('/')[1] || '') === 'owner') renderAuth('owner');
-    });
-  }
+  if(!['login','setup','recover'].includes(mode)) mode = 'login';
+  if(S.ready === undefined) checkReady().then(er => { if(er && $('#aerr')) $('#aerr').textContent = errMsg(er); if(S.ready === (mode === 'setup') && !S.user && $('#af')) route(); });
+  if(S.ready === false) mode = 'setup'; else if(S.ready && mode === 'setup') mode = 'login';
   const feats = ['رابط توقيع لكل تعميم وخطاب ونشرة وشكر واجتماع وشهادة','توقيع الموظفات بالسجل المدني دون حسابات','إرسال الرابط للجميع برسائل الجوال أو واتساب','لوحة متابعة وسجل للتوقيعات والمستندات المنتظرة','طباعة سجل التوقيعات بترويسة المدرسة وشعارها','إرفاق شواهد متعددة: روابط وملفات PDF وصور'];
-  const btnLabel = mode === 'login' ? 'دخول' : mode === 'register' ? 'إرسال طلب التسجيل' : (ownerExists ? 'دخول المالك' : 'إنشاء حساب المالك');
+  const T = { login:['تسجيل الدخول','دخول'], setup:['إعداد المنصة','إنشاء الحساب والدخول'], recover:['استعادة كلمة المرور','حفظ كلمة المرور'] }[mode];
   app.innerHTML = `<div class="auth"><div class="mstrip"></div><div class="auth-box">
     <div class="auth-side"><div class="logos">${signLogo(76)}</div>${dotsSVG()}<h2>${PLATFORM_NAME}</h2><p>${PLATFORM_SUB}</p><ul>${feats.map(f => `<li>${icon('check', 16)} ${f}</li>`).join('')}</ul></div>
-    <div class="auth-form">
-      <div class="atabs"><a href="#/login" class="${mode === 'login' ? 'on' : ''}">تسجيل الدخول</a><a href="#/register" class="${mode === 'register' ? 'on' : ''}">تسجيل مدرسة جديدة</a><a href="#/owner" class="${mode === 'owner' ? 'on' : ''}">حساب المالك</a></div>
-      ${mode === 'register' ? `<div class="note in2">${icon('shield', 16)} بعد التسجيل يصل الطلب لمالك المنصة ليعتمد حساب المدرسة.</div>` : ''}
-      ${mode === 'owner' && !ownerExists ? `<div class="note in2">${icon('shield', 16)} لا يوجد مالك للمنصة بعد. أنشئي حساب المالك الآن، ويُنشأ مرة واحدة فقط.</div>` : ''}
-      ${window.DEMO_MODE && window.demoHint ? demoHint(mode) : ''}
-      <form id="af" novalidate>${authFields(mode, ownerExists)}<div class="err" id="aerr"></div>
-      <button class="btn pri big" id="asub">${btnLabel}</button></form>
-      ${mode === 'login' ? `<p class="hint c">نسيتِ كلمة المرور؟ تواصلي مع مالك المنصة لإعادة تعيينها.</p>` : ''}
+    <div class="auth-form"><h2 style="margin:0 0 14px">${T[0]}</h2>
+      ${mode === 'setup' ? `<div class="note in2">${icon('shield', 16)} يُنشأ حساب مسؤول المنصة مرة واحدة فقط، وبعدها تُفتح لوحة المدرسة مباشرة.</div>` : ''}
+      <form id="af" novalidate>${authFields(mode)}<div class="err" id="aerr"></div>
+      <button class="btn pri big" id="asub">${T[1]}</button></form>
+      ${mode === 'login' ? `<p class="c" style="margin:12px 0 0"><a href="#/recover" class="hint">نسيت كلمة المرور؟</a></p>` : mode === 'recover' ? `<p class="c" style="margin:12px 0 0"><a href="#/login" class="hint">العودة إلى تسجيل الدخول</a></p>` : ''}
       <p class="c" style="margin:6px 0 0"><a href="#/" class="hint">← العودة إلى الواجهة</a></p>
     </div></div></div>`;
-  const err = m => { $('#aerr').textContent = m; const b = $('#asub'); b.disabled = false; };
+  if(mode === 'setup'){
+    const sync = () => { $('#jtO').hidden = $('#jt').value !== '__o'; $('#nmL').textContent = nameLabel(titleValue()); };
+    $('#jt').onchange = () => { sync(); if(!$('#jtO').hidden) $('#jtO').focus(); }; $('#jtO').oninput = sync;
+  }
+  const err = m => { $('#aerr').textContent = m; $('#asub').disabled = false; };
   $('#af').onsubmit = async e => {
-    e.preventDefault(); $('#aerr').textContent = ''; const btn = $('#asub'); btn.disabled = true;
-    const f = Object.fromEntries(new FormData(e.target));
+    e.preventDefault(); $('#aerr').textContent = ''; $('#asub').disabled = true;
+    const f = Object.fromEntries(new FormData(e.target)), nid = onlyDigits(f.nid);
+    const badPw = () => f.pass.length < 8 ? 'كلمة المرور 8 أحرف على الأقل' : f.pass !== f.pass2 ? 'كلمتا المرور غير متطابقتين' : '';
+    const signIn = () => sb.auth.signInWithPassword({ email: loginEmail(nid), password: f.pass });
     try{
       if(mode === 'login'){
-        const mno = onlyDigits(f.ident);
-        if(!mno || !f.pass) return err('أدخلي الرقم الوزاري وكلمة المرور');
-        const { data, error } = await sb.auth.signInWithPassword({ email: schoolEmail(mno), password: f.pass });
-        if(error) return err(/Invalid login/i.test(error.message) ? 'الرقم الوزاري أو كلمة المرور غير صحيحة' : errMsg(error));
-        await loadAccount(data.user); go('#/');
-      } else if(mode === 'register'){
-        const v = validateSchool(f); if(v) return err(v);
-        if(f.pass.length < 8) return err('كلمة المرور 8 أحرف على الأقل');
-        if(f.pass !== f.pass2) return err('كلمتا المرور غير متطابقتين');
-        const mno = onlyDigits(f.mno);
-        const { data: avail } = await sb.rpc('imdaa_ministry_no_available', { p_ministry_no: mno });
-        if(avail === false) return err('الرقم الوزاري مسجل مسبقاً في المنصة');
-        let r = await sb.auth.signUp({ email: schoolEmail(mno), password: f.pass, options: { data: { full_name: f.admin.trim() } } });
-        if(r.error && /already/i.test(r.error.message)) r = await sb.auth.signInWithPassword({ email: schoolEmail(mno), password: f.pass });
-        if(r.error) return err(errMsg(r.error));
-        if(!r.data.session) return err('خيار تأكيد البريد (Confirm email) مفعّل في Supabase؛ عطّليه ثم أعيدي التسجيل.');
-        const { error: re } = await sb.rpc('imdaa_register_school', { p_name: f.name.trim(), p_ministry_no: mno, p_admin_name: f.admin.trim(), p_admin_nid: onlyDigits(f.nid) });
-        if(re) return err(errMsg(re));
-        await loadAccount(r.data.user); go('#/');
-      } else {
-        const user = String(f.user || '').trim().toLowerCase();
-        if(!/^[a-z0-9._-]{3,30}$/.test(user)) return err('اسم المستخدم بالأحرف الإنجليزية أو الأرقام (3 أحرف على الأقل)');
-        if(!f.pass) return err('أدخلي كلمة المرور');
-        let r;
-        if(ownerExists){
-          r = await sb.auth.signInWithPassword({ email: ownerEmail(user), password: f.pass });
-          if(r.error) return err(/Invalid login/i.test(r.error.message) ? 'اسم المستخدم أو كلمة المرور غير صحيحة' : errMsg(r.error));
-          const { data: own } = await sb.rpc('imdaa_is_owner');
-          if(!own){ await sb.auth.signOut(); return err('هذا الحساب ليس حساب المالك'); }
-        } else {
-          if(f.pass.length < 8) return err('كلمة المرور 8 أحرف على الأقل');
-          if(f.pass !== f.pass2) return err('كلمتا المرور غير متطابقتين');
-          r = await sb.auth.signUp({ email: ownerEmail(user), password: f.pass });
-          if(r.error && /already/i.test(r.error.message)) r = await sb.auth.signInWithPassword({ email: ownerEmail(user), password: f.pass });
-          if(r.error) return err(errMsg(r.error));
-          if(!r.data.session) return err('عطّلي خيار Confirm email في Supabase ثم أعيدي المحاولة.');
-          const { data: ok, error: ce } = await sb.rpc('imdaa_claim_owner');
-          if(ce) return err(errMsg(ce));
-          if(!ok) return err('يوجد مالك للمنصة مسبقاً');
-          S.ownerExists = true;
-        }
-        await loadAccount(r.data.user); go('#/');
+        if(!nid || !f.pass) return err('أدخلي السجل المدني وكلمة المرور');
+        const { data, error } = await signIn();
+        if(error) return err(/Invalid login/i.test(error.message) ? 'السجل المدني أو كلمة المرور غير صحيحة' : errMsg(error));
+        await loadAccount(data.user); return go('#/');
       }
+      if(mode === 'recover'){
+        const v = nid.length !== 10 ? 'السجل المدني يجب أن يكون 10 أرقام' : !f.code.trim() ? 'أدخلي رمز الاسترجاع' : badPw(); if(v) return err(v);
+        const { data: ok, error } = await sb.rpc('imdaa_recover_password', { p_nid: nid, p_code: digits(f.code), p_new: f.pass });
+        if(error) return err(errMsg(error));
+        if(!ok) return err('السجل المدني أو رمز الاسترجاع غير صحيح');
+        toast('تم تغيير كلمة المرور', 'ok'); return go('#/login');
+      }
+      const title = titleValue();
+      const v = !f.name.trim() ? 'أدخلي اسم المدرسة' : !title ? 'اختاري المسمى الوظيفي' : !f.admin.trim() ? 'أدخلي ' + nameLabel(title) : nid.length !== 10 ? 'السجل المدني يجب أن يكون 10 أرقام' : badPw(); if(v) return err(v);
+      const ce = await checkReady(); if(ce) return err(errMsg(ce));
+      if(S.ready) return err('تم إعداد المنصة مسبقاً. حدّثي الصفحة وسجّلي الدخول.');
+      let r = await sb.auth.signUp({ email: loginEmail(nid), password: f.pass });
+      if(r.error && /already/i.test(r.error.message)) r = await signIn();
+      if(r.error) return err(errMsg(r.error));
+      if(!r.data.session) return err('خيار تأكيد البريد (Confirm email) مفعّل في Supabase؛ عطّليه ثم أعيدي المحاولة.');
+      const { data: code, error } = await sb.rpc('imdaa_setup_school', { p_name: f.name.trim(), p_title: title, p_admin_name: f.admin.trim(), p_nid: nid });
+      if(error){ await sb.auth.signOut({ scope: 'local' }); return err(errMsg(error)); }
+      S.newCode = code; await loadAccount(r.data.user); go('#/');
     }catch(ex){ err(errMsg(ex)); }
   };
-  if(window.DEMO_MODE && window.demoAuthHook) demoAuthHook(mode);
+}
+/* رمز الاسترجاع: يظهر مرة واحدة */
+function showCode(code){
+  const m = modal(`<h3>${icon('key')} رمز استرجاع كلمة المرور</h3><p style="margin-top:0">احفظي هذا الرمز في مكان آمن. هو الطريقة الوحيدة لاستعادة كلمة المرور عند نسيانها، ولن يظهر مرة أخرى.</p>
+    <div class="in" id="rcv" style="direction:ltr;text-align:center;font-size:24px;font-weight:800;letter-spacing:2px;user-select:all;padding:14px 6px">${esc(code)}</div>
+    <div class="acts" style="margin-top:14px"><button class="btn pri" id="rcOk">حفظت الرمز</button><button class="btn" id="rcC">${icon('clip', 16)} نسخ</button><button class="btn" id="rcP">${icon('printer', 16)} طباعة</button></div>`, { sticky: true });
+  m.querySelector('#rcOk').onclick = () => m.remove();
+  m.querySelector('#rcC').onclick = () => copyText(code, 'تم نسخ الرمز');
+  m.querySelector('#rcP').onclick = () => doPrint(`<div style="text-align:center;padding:60px 20px"><h2>${PLATFORM_NAME}</h2><p>${esc(S.school.name)}</p><p>رمز استرجاع كلمة المرور</p><div style="direction:ltr;font-size:30px;font-weight:800;letter-spacing:3px">${esc(code)}</div></div>`);
 }
 /* شعار التوقيع */
 const signLogo = (s = 48, cut = '#3c6455') => `<svg class="slogo" width="${s}" height="${Math.round(s * .84)}" viewBox="0 0 100 84" fill="none" aria-hidden="true"><path d="M5 54C11 33 21 14 28 16c8 3-8 31-3 39 5 7 17-23 24-20 5 2-3 13 1 18" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 57l7-20 13 13z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M47 56l9-9" stroke="${cut}" stroke-width="2.2" stroke-linecap="round"/><path d="M57 31L82 5.500a7.500 7.500 0 0 1 11 11L70 44z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 78c24-8 52-8 76-1" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>`;
 function renderLanding(){
   applyTheme(null); stopRefresh(); app.onclick = null; app.oninput = null; app.onchange = null;
   document.title = PLATFORM_NAME;
-  /* قبل إنشاء حساب المالك (وفي النسخة التجريبية): «إعداد المنصة» — وبعده: «تسجيل الدخول» */
+  /* قبل الإعداد: «إعداد المنصة» — وبعده: «تسجيل الدخول» */
   const paint = () => {
-    const fresh = S.ownerExists === false || !!window.DEMO_MODE, to = window.DEMO_MODE ? 'register' : 'owner';
+    const fresh = S.ready === false, to = 'setup';
     const sg = [['نورة','M4 22c6-16 11-15 10-3s7 7 12-4 6 1 9 2 8-2 13-6'],['ريم','M4 18c4 6 8-14 12-10s-5 14 2 12 8-12 12-8-2 10 4 8 9-6 14-8'],['سارة','M4 14c8-12 13-6 8 2s2 8 8 0 7-4 8 0 8 4 20-8']];
     app.innerHTML = `<div class="land">
       <div class="lp-stage"><header class="lp-top"><div class="logos">${signLogo(50)}<span class="lp-name"><b>${PLATFORM_NAME}</b><small>${PLATFORM_SUB}</small></span></div>
@@ -1294,7 +1280,7 @@ function renderLanding(){
         <h1>منصة التوقيع الإلكتروني</h1>
         <p class="lp-sub">توقيع مستندات المدرسة من رابط واحد</p>
         <p class="lp-desc">أرسلي التعميم أو الخطاب، وتابعي من وقّعت ومن لم توقّع، واطبعي السجل بترويسة مدرستك.</p>
-        <div class="row">${fresh ? `<a class="btn wht lpb" href="#/${to}">إعداد المنصة</a>` : `<a class="btn wht lpb" href="#/login">تسجيل الدخول</a><a class="btn ghost lpb" href="#/register">تسجيل مدرسة جديدة</a>`}</div>
+        <div class="row">${fresh ? `<a class="btn wht lpb" href="#/${to}">إعداد المنصة</a>` : `<a class="btn wht lpb" href="#/login">تسجيل الدخول</a>`}</div>
       </div>
       <div class="lp-art sgn" aria-hidden="true">
         <div class="sheet"><div class="sh-h"><span>المملكة العربية السعودية<br>وزارة التعليم<br>اسم المدرسة</span><span class="sh-l">شعار<br>المدرسة</span></div>
@@ -1306,12 +1292,11 @@ function renderLanding(){
       <footer class="lp-foot"><div><span>${PLATFORM_NAME}</span><span>منصة داخلية خاصة بالمدرسة، وليست موقعاً رسمياً لوزارة التعليم.</span></div></footer></div>`;
   };
   paint();
-  if(S.ownerExists === undefined && !window.DEMO_MODE) sb.rpc('imdaa_owner_exists').then(({ data, error }) => { if(error) return; S.ownerExists = !!data; if(!data && $('.lp-stage')) paint(); });
+  if(S.ready === undefined) checkReady().then(() => { if(S.ready === false && $('.lp-stage')) paint(); });
 }
 function renderStatusPage(){
   applyTheme(null);
   app.onclick = null; app.oninput = null; app.onchange = null;
-  const sc = S.school;
   if(S.role === 'error'){
     app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px"><div style="color:var(--dg)">${icon('shield', 46)}</div>
       <h2 style="margin:10px 0 4px">تعذر تحميل بيانات المدرسة</h2><p class="mut">رسالة الخادم:</p><div class="note wr" style="justify-content:center;direction:ltr">${esc(S.loadError || '')}</div>
@@ -1319,28 +1304,10 @@ function renderStatusPage(){
     $('#lo').onclick = logout; $('#rf').onclick = async () => { await loadAccount(S.user); route(); };
     return;
   }
-  if(S.role === 'noschool'){
-    app.innerHTML = `<div class="center-card"><div class="card"><h3>${icon('school')} إكمال بيانات المدرسة</h3><p class="mut">الحساب مسجل دون بيانات مدرسة. أكملي البيانات لإرسال طلب التفعيل.</p>
-      <form id="cf">${authFields('complete')}<div class="err" id="cerr"></div><div class="row"><button class="btn pri">إرسال الطلب</button><button type="button" class="btn" id="lo">${icon('logout')} خروج</button></div></form></div></div>`;
-    $('#lo').onclick = logout;
-    $('#cf').onsubmit = async e => {
-      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const v = validateSchool(f);
-      if(v) return $('#cerr').textContent = v;
-      const { error } = await sb.rpc('imdaa_register_school', { p_name: f.name.trim(), p_ministry_no: onlyDigits(f.mno), p_admin_name: f.admin.trim(), p_admin_nid: onlyDigits(f.nid) });
-      if(error) return $('#cerr').textContent = errMsg(error);
-      await loadAccount(S.user); route();
-    };
-    return;
-  }
-  const pending = S.role === 'pending';
-  app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px">
-    <div style="color:${pending ? 'var(--wr)' : 'var(--dg)'}">${icon(pending ? 'clock' : 'shield', 46)}</div>
-    <h2 style="margin:10px 0 4px">${esc(sc.name)}</h2>
-    <p class="mut">الرقم الوزاري: ${esc(sc.ministry_no)}</p>
-    <div class="note ${pending ? 'wr' : 'wr'}" style="justify-content:center">${pending ? 'طلب تسجيل المدرسة قيد المراجعة، وسيُفعَّل الحساب من مالك المنصة.' : 'حساب المدرسة موقوف حالياً. يرجى التواصل مع مالك المنصة.'}</div>
-    <div class="row" style="justify-content:center"><button class="btn pri" id="rf">${icon('refresh')} تحديث الحالة</button><button class="btn" id="lo">${icon('logout')} خروج</button></div></div></div>`;
+  app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px"><div style="color:var(--wr)">${icon('shield', 46)}</div>
+    <h2 style="margin:10px 0 4px">هذا الحساب غير مرتبط بالمنصة</h2><p class="mut">سجّلي الخروج ثم ادخلي بحساب مسؤول المنصة.</p>
+    <div class="row" style="justify-content:center"><button class="btn pri" id="lo">${icon('logout')} خروج</button></div></div></div>`;
   $('#lo').onclick = logout;
-  $('#rf').onclick = async () => { await loadAccount(S.user); route(); };
 }
 
 /* =================== الهيكل =================== */
@@ -1364,7 +1331,7 @@ function shell(active, title, body, actions=''){
       <a href="#/emp" class="${active === 'emp' ? 'on' : ''}">${icon('users')} الموظفات<span class="cnt">${S.employees.length}</span></a>
       <a href="#/settings" class="${active === 'settings' ? 'on' : ''}">${icon('sliders')} الإعدادات والترويسة</a>
     </nav>
-    <div class="ubox"><div><b>${esc(sc.admin_name || '')}</b><br><span class="mut">الرقم الوزاري: ${esc(sc.ministry_no || '')}</span></div><button class="btn ic" id="logoutBtn" title="خروج">${icon('logout')}</button></div>
+    <div class="ubox"><div><b>${esc(sc.admin_name || '')}</b><br><span class="mut">${esc(settings().principal_title || LEAD)}</span></div><button class="btn ic" id="logoutBtn" title="خروج">${icon('logout')}</button></div>
   </aside>
   <div class="main"><header class="top"><button class="btn ic menuBtn" id="menuBtn">${icon('menu')}</button><h1 id="pageTitle">${title}</h1><div class="acts">${actions}</div></header>
   <div class="content">${body}</div></div></div>`;
@@ -1836,7 +1803,7 @@ function printIndex(type, list, range){
     <h2>فهرس ${esc(T.plural)}${range ? `<br><span style="font-size:13px;font-weight:500">${range}</span>` : ''}</h2>
     <table><thead><tr><th style="width:5%">م</th><th>رقم القيد</th><th>التاريخ</th>${type === 'other' ? '<th>النوع</th>' : ''}<th>الموضوع</th>${T.party ? `<th>${T.party}</th>` : ''}<th>الشواهد</th><th>الحالة</th><th>الموقّعات / المستهدفات</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="9">لا توجد قيود</td></tr>`}</tbody></table>
-    <div class="foot"><div>عدد القيود: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || 'قائدة المدرسة')}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`);
+    <div class="foot"><div>عدد القيود: ${list.length} — تاريخ الطباعة: ${fmtDT(new Date())}</div><div style="text-align:center">${st.principal_name ? `${esc(st.principal_title || LEAD)}<br><b>${esc(st.principal_name)}</b><br><br>التوقيع: ................` : ''}</div></div></div>`);
 }
 async function viewDocModal(doc, onChange){
   if(isPdfForm(doc)) return go('#/d/' + doc.id);
@@ -2447,28 +2414,31 @@ function renderSettings(){
         ${st.logo_url ? `<button class="btn sm" data-act="fromLogo">${icon('refresh', 14)} مطابقة الشعار</button>` : ''}
         ${st.theme_color ? `<button class="btn sm" data-act="resetTheme">الألوان الافتراضية</button>` : ''}
       </div>
-      <p class="hint">عند رفع الشعار تتعدل ألوان منصة مدرستك تلقائياً لتطابقه، وتظهر بها صفحات التوقيع والمطبوعات. لا يتأثر بها حساب المالك ولا المدارس الأخرى.</p>
+      <p class="hint">عند رفع الشعار تتعدل ألوان منصة مدرستك تلقائياً لتطابقه، وتظهر بها صفحات التوقيع والمطبوعات.</p>
     </div>
-    <div class="card"><h3>${icon('school')} بيانات المدرسة والاعتماد</h3>
+    <div class="card"><h3>${icon('school')} بيانات المدرسة ومسؤول المنصة</h3>
+      <p class="hint" style="margin-top:0">يظهر المسمى والاسم في ذيل المطبوعات والشهادات.</p>
       ${fld('school_name','اسم المدرسة (يظهر في المنصة)')}
-      <div class="grid2">${fld('principal_title','مسمى المعتمِدة','قائدة المدرسة')}${fld('principal_name','اسم قائدة المدرسة')}</div>
+      <div class="grid2">${titleField(st.principal_title)}<div class="fld"><label class="lb" id="nmL">${esc(nameLabel(st.principal_title))}</label><input class="in" data-s="principal_name" value="${esc(st.principal_name || '')}"></div></div>
     </div></div>
     <div class="sidecol">
       <div class="card"><h3>${icon('shield')} بيانات الحساب</h3>
-        <p style="margin:0 0 6px"><span class="mut">الرقم الوزاري:</span> <b>${esc(S.school.ministry_no)}</b></p>
-        <div class="fld" style="margin-bottom:10px"><label class="lb">اسم مديرة النظام</label><div class="row" style="flex-wrap:nowrap"><input class="in" id="admN" value="${esc(S.school.admin_name || '')}"><button class="btn sm" data-act="admSave">حفظ</button></div></div>
-        <p style="margin:0 0 14px"><span class="mut">الدخول:</span> بالرقم الوزاري وكلمة المرور</p>
+        <p style="margin:0 0 14px"><span class="mut">الدخول:</span> بالسجل المدني وكلمة المرور</p>
         <label class="lb">تغيير كلمة المرور</label>
         <input class="in" type="password" id="np" placeholder="كلمة المرور الجديدة" style="margin-bottom:8px" autocomplete="new-password"><input class="in" type="password" id="np2" placeholder="تأكيد كلمة المرور" style="margin-bottom:8px" autocomplete="new-password">
-        <button class="btn sm pri" data-act="pw">تحديث كلمة المرور</button></div>
+        <button class="btn sm pri" data-act="pw">تحديث كلمة المرور</button>
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label class="lb">رمز استرجاع كلمة المرور</label><p class="hint" style="margin-top:0">عند إنشاء رمز جديد يتوقف الرمز السابق.</p>
+        <button class="btn sm" data-act="newCode">${icon('key', 14)} إنشاء رمز جديد</button></div>
     </div></div>`;
   shell('settings', 'الإعدادات والترويسة', body);
   const save = () => { setSaveInd('saving'); clearTimeout(S.timers.st); S.timers.st = setTimeout(async () => {
     const { error } = await sb.rpc('imdaa_save_school_settings', { p_settings: st });
     if(error){ setSaveInd('err'); return toast(errMsg(error), 'err'); }
-    if(st.school_name) S.school.name = st.school_name; setSaveInd('ok');
+    if(st.school_name) S.school.name = st.school_name; if(st.principal_name) S.school.admin_name = st.principal_name; setSaveInd('ok');
   }, 700); };
+  const setTitle = () => { $('#jtO').hidden = $('#jt').value !== '__o'; st.principal_title = titleValue(); $('#nmL').textContent = nameLabel(st.principal_title); save(); };
   app.oninput = e => {
+    if(e.target.id === 'jtO') return setTitle();
     const k = e.target.dataset.s; if(!k) return;
     st[k] = e.target.value; $('#hdrPrev').innerHTML = headerHTML(st, {ref:'123', date:todayISO()}); save();
   };
@@ -2480,6 +2450,7 @@ function renderSettings(){
     if(msg) toast(msg, 'ok'); renderSettings();
   };
   app.onchange = async e => {
+    if(e.target.id === 'jt') return setTitle();
     if(e.target.id === 'thc') return setTheme(e.target.value, 'تم تعديل ألوان منصة المدرسة');
     if(e.target.id !== 'lf' || !e.target.files[0]) return;
     const f = e.target.files[0]; e.target.value = '';
@@ -2501,11 +2472,10 @@ function renderSettings(){
   };
   bindActs({
     logo: () => $('#lf').click(),
-    admSave: async () => {
-      const v = $('#admN').value.trim(); if(!v) return toast('أدخلي اسم مديرة النظام', 'err');
-      const { error } = await sb.rpc('imdaa_update_my_admin', { p_admin_name: v });
-      if(error) return toast(errMsg(error), 'err');
-      S.school.admin_name = v; toast('تم حفظ اسم مديرة النظام', 'ok'); renderSettings();
+    newCode: async () => {
+      if(!await confirmBox('إنشاء رمز استرجاع جديد؟ سيتوقف الرمز السابق.', 'إنشاء')) return;
+      const { data, error } = await sb.rpc('imdaa_new_recovery_code');
+      if(error) return toast(errMsg(error), 'err'); showCode(data);
     },
     fromLogo: async () => { const c = await colorFromImage(st.logo_url); if(!c) return toast('تعذر استخراج لون واضح من الشعار — اختاري اللون يدوياً', 'err'); setTheme(c, 'تمت مطابقة الألوان مع الشعار'); },
     resetTheme: () => setTheme(null, 'تمت إعادة الألوان الافتراضية'),
@@ -2524,89 +2494,6 @@ function renderSettings(){
   });
 }
 
-/* =================== لوحة المالك =================== */
-async function renderOwner(){
-  applyTheme(null);
-  stopRefresh(); app.onclick = null; app.oninput = null; app.onchange = null;
-  document.title = PLATFORM_NAME + ' — لوحة المالك';
-  app.innerHTML = `<div class="empty">جاري التحميل…</div>`;
-  const { data, error } = await sb.rpc('imdaa_owner_schools');
-  if(error){ app.innerHTML = `<div class="center-card"><div class="card">${esc(errMsg(error))}</div></div>`; return; }
-  const list = data || []; const ui = { f: 'all', q: '' };
-  const sum = k => list.reduce((a, s) => a + Number(s[k] || 0), 0);
-  const rowsHTML = () => {
-    let l = ui.f === 'all' ? list : list.filter(s => s.status === ui.f);
-    if(ui.q) l = l.filter(s => (s.name + ' ' + s.ministry_no + ' ' + (s.admin_name || '') + ' ' + (s.admin_national_id || '')).includes(ui.q));
-    if(!l.length) return `<div class="card empty">لا توجد مدارس ${ui.f === 'all' && !ui.q ? 'مسجلة بعد' : 'مطابقة'}.</div>`;
-    return `<div class="tbl-w"><table class="tbl"><thead><tr><th>المدرسة</th><th>الرقم الوزاري</th><th>مديرة النظام</th><th>التسجيل</th><th>موظفات / مستندات / توقيعات</th><th>الحالة</th><th></th></tr></thead><tbody>
-    ${l.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.ministry_no)}</td><td>${esc(s.admin_name || '')}<br><small class="mut">${esc(s.admin_national_id || '')}</small></td><td>${fmtDate(s.created_at)}</td><td>${s.emp_count} / ${s.doc_count} / ${s.sig_count}</td>
-      <td><span class="bdg ${s.status}">${{active:'مفعّلة', pending:'بانتظار التفعيل', suspended:'موقوفة'}[s.status] || s.status}</span></td>
-      <td><div class="row" style="flex-wrap:nowrap">${s.status !== 'active' ? `<button class="btn sm ok" data-act="st" data-id="${s.id}" data-s="active">${icon('check', 14)} تفعيل</button>` : `<button class="btn sm" data-act="st" data-id="${s.id}" data-s="suspended">إيقاف</button>`}<button class="btn sm" data-act="edit" data-id="${s.id}" title="تعديل بيانات المدرسة">${icon('edit', 14)}</button><button class="btn sm" data-act="pw" data-id="${s.id}" title="إعادة تعيين كلمة المرور">${icon('key', 14)}</button><button class="btn sm dg" data-act="del" data-id="${s.id}" title="حذف">${icon('trash', 14)}</button></div></td></tr>`).join('')}
-    </tbody></table></div>`;
-  };
-  const cnt = k => k === 'all' ? list.length : list.filter(s => s.status === k).length;
-  app.innerHTML = `<div class="main" style="min-height:100vh"><header class="top"><div class="brand" style="border:0;margin:0;padding:0"><div class="lg">${icon('shield', 22)}</div><div><b>${PLATFORM_NAME} — لوحة مالك المنصة</b><small>المستخدم: ${esc(String(S.user.email || '').replace(/^owner\./, '').split('@')[0])}</small></div></div><div class="acts"><button class="btn" id="rf">${icon('refresh')} تحديث</button><button class="btn" id="lo">${icon('logout')} خروج</button></div></header>
-    <div class="content" style="margin:0 auto">
-    <div class="kpis">
-      <div class="kpi"><div class="ico">${icon('school', 22)}</div><div><b>${list.length}</b><span>مدرسة مسجلة</span></div></div>
-      <div class="kpi"><div class="ico">${icon('check', 22)}</div><div><b>${cnt('active')}</b><span>مفعّلة</span></div></div>
-      <div class="kpi"><div class="ico" style="background:var(--wr-l);color:var(--wr)">${icon('clock', 22)}</div><div><b>${cnt('pending')}</b><span>بانتظار التفعيل</span></div></div>
-      <div class="kpi"><div class="ico">${icon('users', 22)}</div><div><b>${sum('emp_count')}</b><span>موظفة</span></div></div>
-      <div class="kpi"><div class="ico">${icon('file', 22)}</div><div><b>${sum('doc_count')}</b><span>مستند</span></div></div>
-      <div class="kpi"><div class="ico">${icon('edit', 22)}</div><div><b>${sum('sig_count')}</b><span>توقيع</span></div></div>
-    </div>
-    <div class="toolbar"><input class="in" id="q" placeholder="بحث بالاسم أو الرقم الوزاري أو البريد"><div class="chips">${[['all','الكل'],['pending','بانتظار التفعيل'],['active','مفعّلة'],['suspended','موقوفة']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-act="f" data-f="${k}">${l} (${cnt(k)})</button>`).join('')}</div></div>
-    <div id="rows">${rowsHTML()}</div></div></div>`;
-  $('#lo').onclick = logout; $('#rf').onclick = renderOwner;
-  bindActs({
-    f: el => { ui.f = el.dataset.f; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); $('#rows').innerHTML = rowsHTML(); },
-    st: async el => {
-      const { error } = await sb.rpc('imdaa_owner_set_status', { p_id: el.dataset.id, p_status: el.dataset.s });
-      if(error) return toast(errMsg(error), 'err'); toast(el.dataset.s === 'active' ? 'تم تفعيل المدرسة' : 'تم إيقاف المدرسة', 'ok'); renderOwner();
-    },
-    del: async el => {
-      const s = list.find(x => x.id === el.dataset.id);
-      if(!await confirmBox(`حذف مدرسة «${esc(s.name)}» نهائياً مع جميع موظفاتها ومستنداتها وتوقيعاتها؟ لا يمكن التراجع.`, 'حذف نهائي', true)) return;
-      const { error } = await sb.rpc('imdaa_owner_delete_school', { p_id: s.id });
-      if(error) return toast(errMsg(error), 'err'); toast('تم حذف المدرسة', 'ok'); renderOwner();
-    },
-    edit: el => {
-      const s = list.find(x => x.id === el.dataset.id); if(!s) return;
-      const m = modal(`<h3>${icon('edit')} تعديل بيانات المدرسة</h3>
-        <div class="fld"><label class="lb">اسم المدرسة</label><input class="in" id="esN" value="${esc(s.name)}"></div>
-        <div class="grid2"><div class="fld"><label class="lb">اسم مديرة النظام</label><input class="in" id="esA" value="${esc(s.admin_name || '')}"></div>
-        <div class="fld"><label class="lb">السجل المدني لمديرة النظام</label><input class="in" id="esI" inputmode="numeric" maxlength="10" value="${esc(s.admin_national_id || '')}"></div></div>
-        <p class="hint">الرقم الوزاري (${esc(s.ministry_no)}) هو اسم الدخول للمدرسة ولا يُعدَّل من هنا.</p>
-        <div class="err" id="esE"></div>
-        <div class="acts"><button class="btn pri" id="esOk">حفظ</button><button class="btn" id="esX">إلغاء</button></div>`);
-      m.querySelector('#esX').onclick = () => m.remove();
-      m.querySelector('#esOk').onclick = async () => {
-        const name = m.querySelector('#esN').value.trim(), adm = m.querySelector('#esA').value.trim(), nid = onlyDigits(m.querySelector('#esI').value);
-        if(!name) return m.querySelector('#esE').textContent = 'أدخلي اسم المدرسة';
-        if(nid && nid.length !== 10) return m.querySelector('#esE').textContent = 'السجل المدني يجب أن يكون 10 أرقام';
-        const { error } = await sb.rpc('imdaa_owner_update_school', { p_id: s.id, p_name: name, p_admin_name: adm, p_admin_nid: nid });
-        if(error) return m.querySelector('#esE').textContent = errMsg(error);
-        m.remove(); toast('تم تعديل بيانات المدرسة', 'ok'); renderOwner();
-      };
-    },
-    pw: el => {
-      const s = list.find(x => x.id === el.dataset.id);
-      const m = modal(`<h3>${icon('key')} إعادة تعيين كلمة مرور «${esc(s.name)}»</h3><p class="mut" style="margin-top:0">الرقم الوزاري للدخول: <b>${esc(s.ministry_no)}</b></p>
-        <div class="fld"><label class="lb">كلمة المرور الجديدة</label><input class="in" id="rp" type="text" autocomplete="off" style="direction:ltr"></div><div class="err" id="re"></div>
-        <div class="acts"><button class="btn pri" id="rok">حفظ</button><button class="btn" id="rx">إلغاء</button></div>`);
-      m.querySelector('#rx').onclick = () => m.remove();
-      m.querySelector('#rok').onclick = async () => {
-        const p = m.querySelector('#rp').value;
-        if(p.length < 8) return m.querySelector('#re').textContent = 'كلمة المرور 8 أحرف على الأقل';
-        const { error } = await sb.rpc('imdaa_owner_reset_password', { p_id: s.id, p_new: p });
-        if(error) return m.querySelector('#re').textContent = errMsg(error);
-        m.remove(); toast('تم تحديث كلمة المرور — أبلغي المدرسة بها', 'ok');
-      };
-    }
-  });
-  app.oninput = e => { if(e.target.id === 'q'){ ui.q = e.target.value.trim(); $('#rows').innerHTML = rowsHTML(); } };
-}
-
 /* =================== التوجيه =================== */
 async function route(){
   if(S.flush){ const f = S.flush; S.flush = null; f(); }
@@ -2621,7 +2508,6 @@ async function route(){
     if(session){ try{ await loadAccount(session.user); }catch(e){ S.user = null; } }
   }
   if(!S.user) return parts[0] ? renderAuth(parts[0]) : renderLanding();
-  if(S.role === 'owner') return renderOwner();
   if(S.role !== 'school') return renderStatusPage();
   window.scrollTo(0, 0);
   switch(parts[0]){
@@ -2631,15 +2517,14 @@ async function route(){
     case 'log': return renderLog();
     case 'emp': return renderEmployees();
     case 'settings': return renderSettings();
-    default: return renderDashboard();
+    default: await renderDashboard(); if(S.newCode){ const c = S.newCode; S.newCode = null; showCode(c); }
   }
 }
 window.addEventListener('hashchange', route);
 window.addEventListener('beforeunload', () => { if(S.flush) S.flush(); });
 
 async function init(){
-  if(window.DEMO_MODE){ sb = createDemoClient(); if(window.demoBoot) demoBoot(); }
-  else if(!CONFIGURED || !window.supabase){
+  if(!CONFIGURED || !window.supabase){
     app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px">${icon('shield', 44)}<h2>${PLATFORM_NAME}</h2><p class="mut">${!window.supabase ? 'تعذر تحميل مكتبة الاتصال. تحققي من الإنترنت.' : 'لم يُضبط الاتصال بقاعدة البيانات بعد.'}</p></div></div>`;
     return;
   }
