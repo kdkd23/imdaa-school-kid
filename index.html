@@ -516,6 +516,11 @@ body{background:#fff}.content{max-width:none}.main{background:linear-gradient(18
 .pwrap{width:100%;border-collapse:collapse}.pwrap>tbody>tr>td,.pwrap>tfoot>tr>td{padding:0}.pwrap>tfoot .sp{height:9mm}
 @media (max-width:700px){.ohead .cc .moe{height:52px}.ohead .cc img:not(.moe){height:48px}.ohead .cc .sep{height:40px}}
 @media print{.pstrip{height:8px;border-radius:0}.pdoc{padding-bottom:0}.pdoc .ohead .cc .moe,.cert .ohead .cc .moe{height:72px}.pwrap,.pwrap>tbody>tr{break-inside:auto}}
+/* الصلاحيات */
+.no-del [data-act=del][data-id],.no-del .sw [data-act=del],.no-del [data-act=unsign],.no-del [data-act=unsignL],.no-del [data-unsign],.no-del #vDel{display:none}.no-del #tbl [data-act=del][data-id]{display:inline-flex}
+.prm{display:grid;gap:12px;max-height:none}.prow{margin:0}.psum{font-size:14px;line-height:1.8;margin:8px 0 12px}
+.pmicgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-bottom:22px}.pmicg{background:#fff;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}.pmich{display:flex;gap:10px;align-items:center}.pmich span{width:38px;height:38px;border-radius:10px;background:var(--c);color:#fff;display:grid;place-items:center;flex-shrink:0}.pmicw{flex:1;display:grid;gap:6px;align-content:start;font-size:14px}.pmicp{font:inherit;text-align:start;border:1px solid var(--line);border-radius:10px;background:#f6f8fb;padding:7px 10px;cursor:pointer;color:var(--tx)}.pmicp small{display:block;color:var(--mut);font-size:12.5px}.pmicg .btn{justify-content:center}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px;margin-bottom:14px}.pgr{border:1px solid var(--line);border-inline-start:4px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px;background:#fafbfc}.pgr:not([data-lv=""]){border-color:var(--c);background:#fff}.pgr label{display:flex;gap:9px;align-items:center;font-weight:700;font-size:15px}.pgr label span{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:#fff;background:#a8a8a8;flex-shrink:0}.pgr:not([data-lv=""]) label span{background:var(--c)}.pgr .in{padding:8px 10px;font-size:14px}
 /* التوقيع داخل النموذج */
 .pv{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#e9e9ee}
 .pv-bar{display:flex;align-items:center;gap:6px;padding:7px 9px;background:#fff;border-bottom:1px solid var(--line)}.pv-bar .btn{min-width:38px;min-height:36px;justify-content:center;font-size:16px}.pv-sp{flex:1}.pv-n{font-size:14px;direction:ltr;min-width:52px;text-align:center}.pv-z{font-size:13px;min-width:42px;display:inline-block}
@@ -659,6 +664,11 @@ function toast(msg, type=''){
   const t = document.createElement('div'); t.className = 'tst ' + type; t.textContent = msg;
   $('#toast').appendChild(t); setTimeout(() => t.remove(), 3200);
 }
+/* ---------- الصلاحيات: المسؤول له كل شيء، والموظفة حسب ما حُدد لها (والقاعدة تطبق نفس القيود) ---------- */
+const can = (type, lvl='view') => { if(!S.staff) return true; const p = (S.staff.perms.types || {})[type]; return p === 'full' || (p === 'edit' && lvl !== 'del') || (p === 'view' && lvl === 'view'); };
+const canAlso = k => !S.staff || !!S.staff.perms[k];
+const myTypes = (lvl='view') => Object.entries(TYPES).filter(([k]) => can(k, lvl));
+const T_EMP = () => S.staff ? 'imdaa_employees_v' : 'imdaa_employees', T_SIG = () => S.staff ? 'imdaa_signatures_v' : 'imdaa_signatures';
 const isNetErr = e => /Failed to fetch|NetworkError|Load failed|network connection was lost|connection appears to be offline/i.test((e && e.message) || String(e || ''));
 const pause = ms => new Promise(r => setTimeout(r, ms));
 /* إعادة المحاولة عند انقطاع الشبكة، للطلبات التي لا يضر تكرارها فقط */
@@ -689,7 +699,7 @@ function errMsg(e){
   if(/Email not confirmed/i.test(m)) return 'البريد غير مؤكد — عطّلي خيار Confirm email في Supabase';
   if(/details|external_school/.test(m) && /column|schema cache/i.test(m)) return 'يلزم تشغيل ملف تحديث قاعدة البيانات (الاجتماعات ومجتمعات التعلم) في Supabase أولاً';
   if(/form_fields|form_public|form_verify|form_audit|Bucket not found/i.test(m) && /schema cache|does not exist|not found|could not find/i.test(m)) return 'يلزم تشغيل ملف تحديث «التوقيع داخل النموذج» في Supabase أولاً';
-  if(/imdaa_(is_setup|setup_school|recover_password|new_recovery_code)/.test(m) && /schema cache|does not exist|could not find/i.test(m)) return 'يلزم تشغيل كود قاعدة البيانات الجديد في Supabase أولاً';
+  if(/imdaa_(is_setup|setup_school|recover_password|new_recovery_code|staff_)/.test(m) && /schema cache|does not exist|could not find/i.test(m)) return 'يلزم تشغيل كود قاعدة البيانات الجديد في Supabase أولاً';
   if(/duplicate key|23505/i.test(m)) return 'القيمة مسجلة مسبقاً';
   if(isNetErr(e)) return 'انقطع الاتصال بالخادم قبل اكتمال العملية. تحققي من الإنترنت ثم أعيدي المحاولة';
   if(/row-level security/i.test(m)) return 'لا تملكين صلاحية هذا الإجراء';
@@ -1211,17 +1221,24 @@ async function renderSign(token){
 
 /* =================== الدخول والتسجيل =================== */
 async function loadAccount(user){
-  S.user = user; S.role = null; S.school = null;
+  S.user = user; S.role = null; S.school = null; S.staff = null;
   const { data: sch, error: schErr } = await sb.from('imdaa_schools').select('*').eq('user_id', user.id).maybeSingle();
   if(schErr){ S.role = 'error'; S.loadError = errMsg(schErr) + (schErr.code ? ` (${schErr.code})` : ''); return; }
-  if(!sch){ S.role = 'noschool'; return; }
+  if(!sch){
+    const { data: me, error: meErr } = await sb.rpc('imdaa_my_account');
+    if(meErr && isNetErr(meErr)){ S.role = 'error'; S.loadError = errMsg(meErr); return; }
+    if(!me){ S.role = 'noschool'; return; }
+    S.staff = { perms: me.perms || {}, job: me.my_job || '' };
+    S.school = { id: me.id, name: me.name, settings: me.settings || {}, admin_name: me.my_name }; S.role = 'school'; S.ready = true;
+    return loadSchoolData();
+  }
   sch.settings = sch.settings || {};
   S.school = sch; S.role = 'school'; S.ready = true;
   await loadSchoolData();
 }
 async function loadSchoolData(){
   const [e, d] = await Promise.all([
-    sb.from('imdaa_employees').select('*').order('name'),
+    sb.from(T_EMP()).select('*').order('name'),
     sb.from('imdaa_documents').select('*').order('created_at', { ascending: false }),
     loadStats()
   ]);
@@ -1244,7 +1261,7 @@ async function statsForPage(rerender){
 async function logout(){
   if(S.flush) S.flush();
   await sb.auth.signOut({ scope: 'local' });
-  Object.assign(S, { user:null, role:null, school:null, employees:[], docs:[], stats:{}, statsAt:0 });
+  Object.assign(S, { user:null, role:null, school:null, staff:null, employees:[], docs:[], stats:{}, statsAt:0 });
   go('#/');
 }
 
@@ -1253,7 +1270,7 @@ const nidField = `<div class="fld"><label class="lb">السجل المدني</la
 function authFields(mode){
   const two = `<div class="grid2">${pwField('pass', mode === 'recover' ? 'كلمة المرور الجديدة' : 'كلمة المرور', 'new-password')}${pwField('pass2', 'تأكيد كلمة المرور', 'new-password')}</div>`;
   if(mode === 'login') return nidField + pwField();
-  if(mode === 'recover') return nidField + `<div class="fld"><label class="lb">رمز الاسترجاع</label><input class="in" name="code" required autocomplete="off" style="direction:ltr;text-align:right"></div>` + two;
+  if(mode === 'recover' || mode === 'activate') return nidField + `<div class="fld"><label class="lb">${mode === 'activate' ? 'رمز التفعيل' : 'رمز الاسترجاع'}</label><input class="in" name="code" required autocomplete="off" style="direction:ltr;text-align:right"></div>` + two;
   return `<div class="fld"><label class="lb">اسم المدرسة</label><input class="in" name="name" required></div>
     ${titleField('')}
     <div class="fld"><label class="lb" id="nmL">${nameLabel('')}</label><input class="in" name="admin" required autocomplete="name"></div>
@@ -1269,18 +1286,19 @@ async function renderAuth(mode){
   applyTheme(null);
   stopRefresh(); app.onclick = null; app.oninput = null; app.onchange = null;
   document.title = PLATFORM_NAME + ' — ' + PLATFORM_SUB;
-  if(!['login','setup','recover'].includes(mode)) mode = 'login';
+  if(!['login','setup','recover','activate'].includes(mode)) mode = 'login';
   if(S.ready === undefined) checkReady().then(er => { if(er && $('#aerr')) $('#aerr').textContent = errMsg(er); if(S.ready === (mode === 'setup') && !S.user && $('#af')) route(); });
   if(S.ready === false) mode = 'setup'; else if(S.ready && mode === 'setup') mode = 'login';
   const feats = ['رابط توقيع لكل تعميم وخطاب ونشرة وشكر واجتماع وشهادة','توقيع الموظفات بالسجل المدني دون حسابات','إرسال الرابط للجميع برسائل الجوال أو واتساب','لوحة متابعة وسجل للتوقيعات والمستندات المنتظرة','طباعة سجل التوقيعات بترويسة المدرسة وشعارها','إرفاق شواهد متعددة: روابط وملفات PDF وصور'];
-  const T = { login:['تسجيل الدخول','دخول'], setup:['إعداد المنصة','إنشاء الحساب والدخول'], recover:['استعادة كلمة المرور','حفظ كلمة المرور'] }[mode];
+  const T = { login:['تسجيل الدخول','دخول'], setup:['إعداد المنصة','إنشاء الحساب والدخول'], recover:['استعادة كلمة المرور','حفظ كلمة المرور'], activate:['تفعيل حساب موظفة','تفعيل ودخول'] }[mode];
   app.innerHTML = `<div class="auth"><div class="mstrip"></div><div class="auth-box">
     <div class="auth-side"><div class="logos">${signLogo(76)}</div>${dotsSVG()}<h2>${PLATFORM_NAME}</h2><p>${PLATFORM_SUB}</p><ul>${feats.map(f => `<li>${icon('check', 16)} ${f}</li>`).join('')}</ul></div>
-    <div class="auth-form"><h2 style="margin:0 0 14px">${T[0]}</h2>
+    <div class="auth-form">${mode === 'login' || mode === 'activate' ? `<div class="atabs"><a href="#/login" class="${mode === 'login' ? 'on' : ''}">تسجيل الدخول</a><a href="#/activate" class="${mode === 'activate' ? 'on' : ''}">تفعيل برمز (للموظفة)</a></div>` : ''}<h2 style="margin:0 0 14px">${T[0]}</h2>
       ${mode === 'setup' ? `<div class="note in2">${icon('shield', 16)} يُنشأ حساب مسؤول المنصة مرة واحدة فقط، وبعدها تُفتح لوحة المدرسة مباشرة.</div>` : ''}
+      ${mode === 'recover' ? `<div class="note in2">${icon('shield', 16)} رمز الاسترجاع لمسؤول المنصة. الموظفة تطلب منه رمزاً جديداً ثم تستخدم «تفعيل حساب موظفة».</div>` : mode === 'activate' ? `<div class="note in2">${icon('key', 16)} أدخلي الرمز الذي وصلك من مسؤول المنصة، واختاري كلمة مرورك.</div>` : ''}
       <form id="af" novalidate>${authFields(mode)}<div class="err" id="aerr"></div>
       <button class="btn pri big" id="asub">${T[1]}</button></form>
-      ${mode === 'login' ? `<p class="c" style="margin:12px 0 0"><a href="#/recover" class="hint">نسيت كلمة المرور؟</a></p>` : mode === 'recover' ? `<p class="c" style="margin:12px 0 0"><a href="#/login" class="hint">العودة إلى تسجيل الدخول</a></p>` : ''}
+      ${mode === 'login' ? `<p class="c" style="margin:12px 0 0"><a href="#/recover" class="hint">نسيت كلمة المرور؟</a></p>` : mode === 'recover' || mode === 'activate' ? `<p class="c" style="margin:12px 0 0"><a href="#/login" class="hint">العودة إلى تسجيل الدخول</a></p>` : ''}
       <p class="c" style="margin:6px 0 0"><a href="#/" class="hint">← العودة إلى الواجهة</a></p>
     </div></div></div>`;
   if(mode === 'setup'){
@@ -1298,6 +1316,16 @@ async function renderAuth(mode){
         if(!nid || !f.pass) return err('أدخلي السجل المدني وكلمة المرور');
         const { data, error } = await signIn();
         if(error) return err(/Invalid login/i.test(error.message) ? 'السجل المدني أو كلمة المرور غير صحيحة' : errMsg(error));
+        await loadAccount(data.user); return go('#/');
+      }
+      if(mode === 'activate'){
+        const v = nid.length !== 10 ? 'السجل المدني يجب أن يكون 10 أرقام' : !f.code.trim() ? 'أدخلي رمز التفعيل' : badPw(); if(v) return err(v);
+        const act = () => sb.rpc('imdaa_staff_activate', { p_nid: nid, p_code: digits(f.code), p_new: f.pass });
+        let r = await act();
+        if(!r.error && r.data === 'signup'){ const u = await sb.auth.signUp({ email: loginEmail(nid), password: f.pass }); if(u.error && !/already/i.test(u.error.message)) return err(errMsg(u.error)); r = await act(); }
+        if(r.error) return err(errMsg(r.error));
+        if(r.data !== 'ok') return err(r.data === 'expired' ? 'انتهت صلاحية الرمز. اطلبي رمزاً جديداً من مسؤول المنصة' : 'السجل المدني أو رمز التفعيل غير صحيح');
+        const { data, error } = await signIn(); if(error) return err(errMsg(error));
         await loadAccount(data.user); return go('#/');
       }
       if(mode === 'recover'){
@@ -1371,7 +1399,7 @@ function renderStatusPage(){
     return;
   }
   app.innerHTML = `<div class="center-card"><div class="card c" style="padding:30px"><div style="color:var(--wr)">${icon('shield', 46)}</div>
-    <h2 style="margin:10px 0 4px">هذا الحساب غير مرتبط بالمنصة</h2><p class="mut">سجّلي الخروج ثم ادخلي بحساب مسؤول المنصة.</p>
+    <h2 style="margin:10px 0 4px">هذا الحساب غير مرتبط بالمنصة</h2><p class="mut">قد تكون صلاحيتك موقوفة أو أُلغيت. تواصلي مع مسؤول المنصة، أو سجّلي الخروج وادخلي بحساب آخر.</p>
     <div class="row" style="justify-content:center"><button class="btn pri" id="lo">${icon('logout')} خروج</button></div></div></div>`;
   $('#lo').onclick = logout;
 }
@@ -1383,28 +1411,30 @@ function shell(active, title, body, actions=''){
   document.title = (st.school_name || sc.name) + ' — ' + PLATFORM_NAME;
   app.onclick = null; app.oninput = null; app.onchange = null;
   const cnt = k => S.docs.filter(d => d.doc_type === k).length;
+  document.body.classList.toggle('no-del', !!TYPES[active] && !can(active, 'del'));
   app.innerHTML = `<div class="shell" id="shell"><div class="scrim" id="scrim"></div>
   <aside class="side">
     <div class="brand">${st.logo_url ? `<img src="${esc(st.logo_url)}" alt="">` : `<div class="lg">${icon('award', 22)}</div>`}<div><b>${esc(st.school_name || sc.name)}</b><small>${PLATFORM_NAME}</small></div></div>
     <nav class="nav">
-      <button class="btn pri newdoc" id="navNew">${icon('plus')} مستند جديد</button>
+      ${myTypes('edit').length ? `<button class="btn pri newdoc" id="navNew">${icon('plus')} مستند جديد</button>` : ''}
       <a href="#/" class="${active === 'home' ? 'on' : ''}">${icon('home')} الرئيسية</a>
       <a href="#/pending" class="${active === 'pending' ? 'on' : ''}">${icon('hourglass')} بانتظار التوقيع<span class="cnt">${S.docs.filter(d => d.status === 'open' && (S.stats[d.id] || 0) < docEligibleCount(d)).length}</span></a>
       <a href="#/log" class="${active === 'log' ? 'on' : ''}">${icon('archive')} سجل التوقيعات</a>
       <div class="sec">الفهارس (حسب نوع المستند)</div>
-      ${Object.entries(TYPES).map(([k, t]) => `<a href="#/t/${k}" class="${active === k ? 'on' : ''}">${icon(t.icon)} ${t.plural}<span class="cnt">${cnt(k)}</span></a>`).join('')}
+      ${myTypes().map(([k, t]) => `<a href="#/t/${k}" class="${active === k ? 'on' : ''}">${icon(t.icon)} ${t.plural}<span class="cnt">${cnt(k)}</span></a>`).join('')}
       <div class="sec">الإدارة</div>
-      <a href="#/emp" class="${active === 'emp' ? 'on' : ''}">${icon('users')} الموظفات<span class="cnt">${S.employees.length}</span></a>
-      <a href="#/settings" class="${active === 'settings' ? 'on' : ''}">${icon('sliders')} الإعدادات والترويسة</a>
+      ${canAlso('emp') ? `<a href="#/emp" class="${active === 'emp' ? 'on' : ''}">${icon('users')} الموظفات<span class="cnt">${S.employees.length}</span></a>` : ''}
+      ${S.staff ? `<a href="#/me" class="${active === 'me' ? 'on' : ''}">${icon('key')} حسابي</a>` : `<a href="#/perm" class="${active === 'perm' ? 'on' : ''}">${icon('shield')} صلاحيات الدخول</a>
+      <a href="#/settings" class="${active === 'settings' ? 'on' : ''}">${icon('sliders')} الإعدادات والترويسة</a>`}
     </nav>
-    <div class="ubox"><div><b>${esc(sc.admin_name || '')}</b><br><span class="mut">${esc(settings().principal_title || LEAD)}</span></div><button class="btn ic" id="logoutBtn" title="خروج">${icon('logout')}</button></div>
+    <div class="ubox"><div><b>${esc(sc.admin_name || '')}</b><br><span class="mut">${esc(S.staff ? S.staff.job || 'موظفة' : settings().principal_title || LEAD)}</span></div><button class="btn ic" id="logoutBtn" title="خروج">${icon('logout')}</button></div>
   </aside>
   <div class="main"><header class="top"><button class="btn ic menuBtn" id="menuBtn">${icon('menu')}</button><h1 id="pageTitle">${title}</h1><div class="acts">${actions}</div></header>
   <div class="content">${body}</div></div></div>`;
   $('#menuBtn').onclick = () => $('#shell').classList.toggle('open');
   $('#scrim').onclick = () => $('#shell').classList.remove('open');
   $('#logoutBtn').onclick = logout;
-  $('#navNew').onclick = () => chooseTypeModal();
+  if($('#navNew')) $('#navNew').onclick = () => chooseTypeModal();
 }
 function bindActs(map){
   app.onclick = e => { const el = e.target.closest('[data-act]'); if(el && map[el.dataset.act]){ e.preventDefault(); map[el.dataset.act](el, e); } };
@@ -1417,7 +1447,7 @@ function progCell(doc){
 function chooseTypeModal(preset){
   let sel = preset || '';
   const m = modal(`<h3>${icon('plus')} مستند جديد — اختاري نوع المستند</h3>
-    <div class="typepick">${Object.entries(TYPES).map(([k, t]) => `<button type="button" data-t="${k}" style="--c:${t.color}" class="${sel === k ? 'on' : ''}"><span>${icon(t.icon, 20)}</span>${t.label}</button>`).join('')}</div>
+    <div class="typepick">${myTypes('edit').map(([k, t]) => `<button type="button" data-t="${k}" style="--c:${t.color}" class="${sel === k ? 'on' : ''}"><span>${icon(t.icon, 20)}</span>${t.label}</button>`).join('')}</div>
     <div class="fld" id="ctWrap" style="margin-top:14px" ${sel === 'other' ? '' : 'hidden'}><label class="lb">اكتبي نوع المستند <span class="req">*</span></label><input class="in" id="ctIn" placeholder="مثال: إقرار، تكليف، لائحة، ميثاق، تعهد…" list="ctDL"><datalist id="ctDL">${[...new Set(S.docs.filter(d => d.doc_type === 'other' && d.custom_type).map(d => d.custom_type))].map(c => `<option value="${esc(c)}">`).join('')}</datalist></div>
     <div class="err" id="ctErr"></div>
     <div class="acts"><button class="btn pri" id="ctOk">إنشاء المستند</button><button class="btn" id="ctX">إلغاء</button></div>`, { wide: true });
@@ -1835,14 +1865,14 @@ async function renderDashboard(){
   const open = S.docs.filter(d => d.status === 'open');
   let sA = 0, sB = 0; pub.forEach(d => { sA += S.stats[d.id] || 0; sB += docEligibleCount(d); });
   const now = new Date();
-  const typeCards = Object.entries(TYPES).map(([k, t]) => {
+  const typeCards = myTypes().map(([k, t]) => {
     const list = S.docs.filter(d => d.doc_type === k), lp = list.filter(d => d.status !== 'draft');
     let a = 0, b = 0; lp.forEach(d => { a += S.stats[d.id] || 0; b += docEligibleCount(d); });
     const p = pct(a, b);
     return `<div class="tcard" style="--c:${t.color}"><div class="hd"><div class="ico">${icon(t.icon, 20)}</div><b>${t.plural}</b></div>
       <div class="nums"><span><strong>${list.length}</strong> إجمالي</span><span><strong>${list.filter(d => d.status === 'open').length}</strong> مفتوح</span><span><strong>${list.filter(d => d.status === 'draft').length}</strong> مسودة</span></div>
       <div class="prg"><div class="bar"><i style="width:${p}%"></i></div><span>${p}% توقيع</span></div>
-      <div class="ft"><a class="btn sm" href="#/t/${k}">عرض</a><button class="btn sm pri" data-act="new" data-type="${k}">${icon('plus', 15)} ${t.newLbl || t.label + ' جديد'}</button></div></div>`;
+      <div class="ft"><a class="btn sm" href="#/t/${k}">عرض</a>${can(k, 'edit') ? `<button class="btn sm pri" data-act="new" data-type="${k}">${icon('plus', 15)} ${t.newLbl || t.label + ' جديد'}</button>` : '<span class="bdg draft">اطلاع فقط</span>'}</div></div>`;
   }).join('');
   const pending = open.map(d => ({ d, a: S.stats[d.id] || 0, b: docEligibleCount(d) })).sort((x, y) => pct(x.a, x.b) - pct(y.a, y.b)).slice(0, 8);
   const body = `
@@ -1854,14 +1884,14 @@ async function renderDashboard(){
       <div class="kpi"><div class="ico">${icon('send', 22)}</div><div><b>${open.length}</b><span>مفتوح للتوقيع</span></div></div>
       <div class="kpi"><div class="ico">${icon('percent', 22)}</div><div><b>${pct(sA, sB)}%</b><span>نسبة الاعتماد العامة</span></div></div>
     </div>
-    ${!S.employees.length ? `<div class="note wr">${icon('users', 16)} ابدئي بإضافة الموظفات من صفحة <a href="#/emp">الموظفات</a> حتى يتمكنّ من التوقيع.</div>` : ''}
+    ${!S.employees.length && canAlso('emp') ? `<div class="note wr">${icon('users', 16)} ابدئي بإضافة الموظفات من صفحة <a href="#/emp">الموظفات</a> حتى يتمكنّ من التوقيع.</div>` : ''}
     <h3 class="sec-t">${icon('table')} المستندات حسب النوع</h3>
     <div class="types">${typeCards}</div>
     <h3 class="sec-t">${icon('hourglass')} مستندات بانتظار استكمال التوقيع <a href="#/pending" class="btn sm" style="margin-inline-start:auto">عرض الكل</a></h3>
     ${pending.length ? `<div class="tbl-w"><table class="tbl"><thead><tr><th>العنوان</th><th>النوع</th><th>التاريخ</th><th>آخر موعد</th><th>التقدم</th><th></th></tr></thead><tbody>
       ${pending.map(({d}) => `<tr><td><a class="tl" href="#/d/${d.id}">${esc(d.title || 'بدون عنوان')}</a></td><td>${esc(typeLabel(d))}</td><td>${fmtDate(d.doc_date)}</td><td>${d.deadline ? fmtDate(d.deadline) : '—'}</td><td>${progCell(d)}</td><td><button class="btn sm" data-act="copy" data-id="${d.id}">${icon('link', 14)} الرابط</button></td></tr>`).join('')}
     </tbody></table></div>` : `<div class="card empty">لا توجد مستندات مفتوحة للتوقيع حالياً.</div>`}`;
-  shell('home', 'الرئيسية', body, `<button class="btn pri" data-act="newAny">${icon('plus')} مستند جديد</button>`);
+  shell('home', 'الرئيسية', body, myTypes('edit').length ? `<button class="btn pri" data-act="newAny">${icon('plus')} مستند جديد</button>` : '');
   bindActs({
     new: el => newDoc(el.dataset.type),
     newAny: () => chooseTypeModal(),
@@ -1882,6 +1912,7 @@ function printIndex(type, list, range){
 }
 async function viewDocModal(doc, onChange){
   if(isPdfForm(doc)) return go('#/d/' + doc.id);
+  const ED = can(doc.doc_type, 'edit');
   const st = settings(), T = TYPES[doc.doc_type] || TYPES.other;
   const m = modal(`<div class="empty">جاري التحميل…</div>`, { wide: true });
   const sigs = await fetchSigs(doc.id); S.stats[doc.id] = sigs.length;
@@ -1896,15 +1927,15 @@ async function viewDocModal(doc, onChange){
       ${attsHTML(doc.attachments)}
     </div>
     <div class="grid2" style="margin-top:14px">
-      <div><b>${icon('check', 15)} وقّعن (${sigs.length} من ${total})</b><div class="plist" style="max-height:170px">${sigs.map(s => `<div class="pitem"><div class="nm">${esc(s.signer_name)}<small>${fmtDT(s.signed_at)}</small></div>${s.signature_image ? `<img src="${s.signature_image}" alt="التوقيع">` : ''}<button class="btn sm dg" data-unsign="${s.id}" title="إلغاء التوقيع لإعادته">${icon('refresh', 14)}</button></div>`).join('') || '<p class="mut">لا توجد توقيعات</p>'}</div></div>
+      <div><b>${icon('check', 15)} وقّعن (${sigs.length} من ${total})</b><div class="plist" style="max-height:170px">${sigs.map(s => `<div class="pitem"><div class="nm">${esc(s.signer_name)}<small>${fmtDT(s.signed_at)}</small></div>${s.signature_image ? `<img src="${s.signature_image}" alt="التوقيع">` : ''}${can(doc.doc_type, 'del') ? `<button class="btn sm dg" data-unsign="${s.id}" title="إلغاء التوقيع لإعادته">${icon('refresh', 14)}</button>` : ''}</div>`).join('') || '<p class="mut">لا توجد توقيعات</p>'}</div></div>
       <div><b>${icon('clock', 15)} لم يوقّعن (${uns.length})</b><div class="plist" style="max-height:170px">${doc.status === 'draft' ? '<p class="mut">المستند مسودة لم يُنشر بعد</p>' : uns.map(e => `<div class="pitem"><div class="nm">${esc(e.name)}</div></div>`).join('') || '<p class="mut">اكتمل التوقيع ✓</p>'}</div></div>
     </div>
     <div class="acts">
-      <a class="btn pri" href="#/d/${doc.id}">${icon('edit', 15)} فتح وتعديل</a>
+      ${ED ? `<a class="btn pri" href="#/d/${doc.id}">${icon('edit', 15)} فتح وتعديل</a>` : ''}
       <button class="btn" id="vLog">${icon('printer', 15)} طباعة الموقّعات</button>
       <button class="btn" id="vDoc">${icon('file', 15)} ${isForm(doc) ? 'طباعة النموذج بالتوقيعات' : 'طباعة المستند'}</button>
       ${doc.status !== 'draft' ? `<button class="btn" id="vLink">${icon('link', 15)} نسخ الرابط</button>` : ''}
-      <button class="btn dg" id="vDel">${icon('trash', 15)} حذف</button>
+      ${can(doc.doc_type, 'del') ? `<button class="btn dg" id="vDel">${icon('trash', 15)} حذف</button>` : ''}
       <button class="btn" id="vX">إغلاق</button>
     </div>`;
   m.querySelector('#vX').onclick = () => m.remove();
@@ -1912,10 +1943,11 @@ async function viewDocModal(doc, onChange){
   m.querySelectorAll('[data-unsign]').forEach(b => b.onclick = () => { const sg = sigs.find(x => x.id === b.dataset.unsign); if(sg){ m.remove(); resetSignatureModal(doc, sg, () => onChange && onChange()); } });
   m.querySelector('#vDoc').onclick = () => (doc.doc_type === 'certificate' || doc.doc_type === 'thanks') && /\{الاسم\}/.test(doc.body || '') ? printCertificate(doc, st, null, null) : printDocument(doc, st, null, sigs, true);
   const vl = m.querySelector('#vLink'); if(vl) vl.onclick = () => copyText(signLink(doc), 'تم نسخ رابط التوقيع');
-  m.querySelector('#vDel').onclick = async () => { if(await deleteDoc(doc, sigs.length)){ m.remove(); onChange && onChange(); } };
+  if(m.querySelector('#vDel')) m.querySelector('#vDel').onclick = async () => { if(await deleteDoc(doc, sigs.length)){ m.remove(); onChange && onChange(); } };
 }
 async function renderTypeList(type){
-  const T = TYPES[type]; if(!T) return go('#/');
+  const T = TYPES[type]; if(!T || !can(type)) return go('#/');
+  const ED = can(type, 'edit');
   await statsForPage(() => renderTypeList(type));
   const newLbl = type === 'other' ? 'مستند جديد' : T.newLbl || T.label + ' جديد';
   const ui = { f: 'all', q: '', from: '', to: '' };
@@ -1929,16 +1961,16 @@ async function renderTypeList(type){
   };
   const rows = () => {
     const list = filtered();
-    if(!list.length) return `<div class="card empty">${icon(T.icon, 40)}<p>لا توجد قيود في فهرس ${T.plural} ${ui.f !== 'all' || ui.q || ui.from || ui.to ? 'مطابقة' : 'بعد'}.</p>${ui.f === 'all' && !ui.q && !ui.from && !ui.to ? `<button class="btn pri" data-act="new">${icon('plus')} ${newLbl}</button>` : ''}</div>`;
+    if(!list.length) return `<div class="card empty">${icon(T.icon, 40)}<p>لا توجد قيود في فهرس ${T.plural} ${ui.f !== 'all' || ui.q || ui.from || ui.to ? 'مطابقة' : 'بعد'}.</p>${ED && ui.f === 'all' && !ui.q && !ui.from && !ui.to ? `<button class="btn pri" data-act="new">${icon('plus')} ${newLbl}</button>` : ''}</div>`;
     return `<div class="tbl-w"><table class="tbl"><thead><tr><th>م</th><th>رقم القيد</th><th>التاريخ</th>${type === 'other' ? '<th>النوع</th>' : ''}<th>الموضوع</th>${T.party ? `<th>${T.party}</th>` : ''}<th>الحالة</th><th>التوقيعات</th><th>الإجراءات</th></tr></thead><tbody>
       ${list.map((d, i) => `<tr><td>${i + 1}</td><td><b>${esc(d.ref_no || '—')}</b></td><td>${fmtDate(d.doc_date)}</td>${type === 'other' ? `<td>${esc(typeLabel(d))}</td>` : ''}
       <td><a class="tl" href="#" data-act="view" data-id="${d.id}">${esc(d.title || 'بدون عنوان')}</a>${type === 'plc' ? `<br><small class="mut">نموذج ${isLead(d) ? 'المديرات والوكيلات' : 'المعلمات'}</small>` : ''}${(d.attachments || []).length ? ` <span class="mut" title="شواهد">${icon('clip', 13)}${d.attachments.length}</span>` : ''}</td>
       ${T.party ? `<td>${esc(d.party || '—')}</td>` : ''}<td><span class="bdg ${d.archived_at ? 'active' : d.status}">${d.archived_at ? 'مؤرشف' : stLabel(d.status)}</span></td><td>${progCell(d)}</td>
       <td><div class="row" style="flex-wrap:nowrap">
         <button class="btn sm" data-act="view" data-id="${d.id}" title="عرض">عرض</button>
-        <a class="btn sm" href="#/d/${d.id}" title="فتح وتعديل">${icon('edit', 14)} تعديل</a>
+        ${ED ? `<a class="btn sm" href="#/d/${d.id}" title="فتح وتعديل">${icon('edit', 14)} تعديل</a>` : ''}
         <button class="btn sm" data-act="plog" data-id="${d.id}" title="طباعة الموقّعات">${icon('printer', 14)}</button>
-        <button class="btn sm dg" data-act="del" data-id="${d.id}" title="حذف">${icon('trash', 14)}</button>
+        ${can(type, 'del') ? `<button class="btn sm dg" data-act="del" data-id="${d.id}" title="حذف">${icon('trash', 14)}</button>` : ''}
       </div></td></tr>`).join('')}
     </tbody></table></div><p class="hint">عدد القيود: ${list.length}</p>`;
   };
@@ -1949,7 +1981,7 @@ async function renderTypeList(type){
     <label class="row" style="gap:4px;font-size:13px;color:var(--mut)">إلى <input class="in" type="date" id="dTo" style="width:auto"></label>
     <div class="chips">${[['all','الكل'],['draft','مسودة'],['open','مفتوح'],['closed','مغلق']].map(([k, l]) => `<button class="chip ${k === 'all' ? 'on' : ''}" data-act="f" data-f="${k}">${l} (${counts(k)})</button>`).join('')}</div></div>
     <div id="rows">${rows()}</div>`;
-  shell(type, `فهرس ${T.plural}`, body, `<button class="btn" data-act="pindex">${icon('printer')} طباعة الفهرس</button><button class="btn" data-act="xindex">${icon('download')} Excel</button><button class="btn pri" data-act="new">${icon('plus')} ${newLbl}</button>`);
+  shell(type, `فهرس ${T.plural}`, body, `<button class="btn" data-act="pindex">${icon('printer')} طباعة الفهرس</button><button class="btn" data-act="xindex">${icon('download')} Excel</button>${ED ? `<button class="btn pri" data-act="new">${icon('plus')} ${newLbl}</button>` : ''}`);
   const find = el => S.docs.find(x => x.id === el.dataset.id);
   bindActs({
     new: () => newDoc(type),
@@ -1971,7 +2003,7 @@ async function renderTypeList(type){
 
 /* =================== المستند =================== */
 async function fetchSigs(id){
-  const { data } = await sb.from('imdaa_signatures').select('*').eq('document_id', id).order('signed_at');
+  const { data } = await sb.from(T_SIG()).select('*').eq('document_id', id).order('signed_at');
   return data || [];
 }
 function setSaveInd(s){
@@ -1993,6 +2025,24 @@ function scheduleSave(doc){
   S.timers.save = setTimeout(() => saveDoc(doc), 700);
 }
 
+/* عرض المستند للموظفة التي لها «اطلاع» فقط */
+async function renderDocView(doc){
+  const st = settings(), T = TYPES[doc.doc_type] || TYPES.other, h0 = location.hash, P = isPdfForm(doc);
+  let sigs = [], fields = [];
+  try{ [sigs, fields] = await Promise.all([fetchSigs(doc.id), P ? fetchFields(doc.id) : []]); }catch(e){ toast(errMsg(e), 'err'); }
+  if(location.hash !== h0) return;
+  const ids = P ? new Set(fields.map(f => f.employee_id)) : null, elig = P ? S.employees.filter(e => ids.has(e.id)) : eligibleEmps(doc), done = new Set(sigs.map(x => x.employee_id)), uns = elig.filter(e => !done.has(e.id));
+  shell(doc.doc_type, `${T.label}: ${esc(doc.title || 'بدون عنوان')}`, `<div class="docgrid"><div><div class="card">${P ? '<div id="fView"></div>' : `${isForm(doc) ? formHTML(doc, st, { sigs }) : `${headerHTML(st, { ref: doc.ref_no, date: doc.doc_date })}<div class="ptitle"><h1 style="font-size:19px">${esc(doc.title || 'بدون عنوان')}</h1>${doc.party ? `<div class="mut">${T.party || 'الجهة'}: ${esc(doc.party)}</div>` : ''}</div><div class="pbody">${bodyHTML(doc.body)}</div>`}${attsHTML(doc.attachments)}`}</div></div>
+    <div class="sidecol"><div class="card"><div class="stbox"><span class="bdg ${doc.archived_at ? 'active' : doc.status}">${doc.archived_at ? 'مؤرشف' : stLabel(doc.status)}</span><span class="mut">اطلاع فقط</span></div>
+      <div class="row"><button class="btn pri" data-act="prt">${icon('printer', 15)} طباعة</button>${P ? '' : `<button class="btn" data-act="plog">${icon('table', 15)} سجل التوقيعات</button>`}</div></div>
+      <div class="card"><h3>${icon('check')} وقّعن (${sigs.length})</h3><div class="plist">${sigs.map(x => `<div class="pitem"><div class="nm">${esc(x.signer_name)}<small>${fmtDT(x.signed_at)}</small></div>${x.signature_image ? `<img src="${esc(x.signature_image)}" alt="">` : ''}</div>`).join('') || '<p class="mut">لا توجد توقيعات بعد</p>'}</div></div>
+      ${doc.status === 'draft' ? '' : `<div class="card"><h3>${icon('clock')} لم يوقّعن (${uns.length})</h3><div class="plist">${uns.map(e => `<div class="pitem"><div class="nm">${esc(e.name)}</div></div>`).join('') || '<p class="mut">اكتمل التوقيع ✓</p>'}</div></div>`}</div></div>`, `<a class="btn" href="#/t/${doc.doc_type}">رجوع إلى الفهرس</a>`);
+  bindActs({ plog: () => printLog(doc, sigs, true), prt: () => P ? printFormDoc(doc) : (doc.doc_type === 'certificate' || doc.doc_type === 'thanks') && /\{الاسم\}/.test(doc.body || '') ? printCertificate(doc, st, null, null) : printDocument(doc, st, null, sigs, true) });
+  if(P && formOf(doc)){
+    const host = $('#fView'); host.innerHTML = '<div class="empty">جاري عرض النموذج…</div>';
+    try{ const v = await pdfViewer(host, await currentPdf(doc, fields, sigs)); if(!host.isConnected) return v.destroy(); S.formView = v; }catch(e){ host.innerHTML = `<div class="note wr">تعذر عرض النموذج: ${esc(errMsg(e))}</div>`; }
+  }
+}
 async function renderDoc(id){
   let doc = S.docs.find(d => d.id === id);
   if(!doc){
@@ -2001,6 +2051,7 @@ async function renderDoc(id){
     doc = data; S.docs.unshift(doc);
   }
   doc.attachments = doc.attachments || []; doc.recipients = doc.recipients || [];
+  if(!can(doc.doc_type, 'edit')) return renderDocView(doc);
   if(isPdfForm(doc)) return renderFormDoc(doc);
   let T = TYPES[doc.doc_type] || TYPES.other;
   let sigs = await fetchSigs(doc.id); S.stats[doc.id] = sigs.length;
@@ -2057,7 +2108,7 @@ async function renderDoc(id){
     const body = `<div class="docgrid"><div>
       ${L ? `<div class="note wr">${icon('shield', 16)} وقّعت ${sigs.length} على هذا المستند، لذلك قُفل تعديل المحتوى والشواهد حفاظاً على سلامة التوقيعات. يمكنك تعديل المستهدفات والحالة.</div>` : ''}
       <div class="card"><h3>${icon(T.icon)} بيانات المستند</h3>
-        <div class="grid2"><div class="fld"><label class="lb">نوع المستند</label><select class="in" id="tSel" ${L ? 'disabled' : ''}>${Object.entries(TYPES).filter(([k]) => k !== 'pdfform').map(([k, t]) => `<option value="${k}" ${doc.doc_type === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
+        <div class="grid2"><div class="fld"><label class="lb">نوع المستند</label><select class="in" id="tSel" ${L ? 'disabled' : ''}>${myTypes('edit').filter(([k]) => k !== 'pdfform').map(([k, t]) => `<option value="${k}" ${doc.doc_type === k ? 'selected' : ''}>${t.label}</option>`).join('')}</select></div>
         <div class="fld" ${doc.doc_type === 'other' ? '' : 'hidden'} id="ctBox"><label class="lb">اسم النوع <span class="req">*</span></label><input class="in" data-f="custom_type" id="ctField" value="${esc(doc.custom_type || '')}" ${L ? 'disabled' : ''} placeholder="مثال: إقرار، تكليف، تعهد"></div></div>
         <div class="fld"><label class="lb">العنوان / الموضوع <span class="req">*</span></label><input class="in" data-f="title" value="${esc(doc.title)}" ${L ? 'disabled' : ''} placeholder="عنوان ${TL}"></div>
         ${T.party ? `<div class="fld"><label class="lb">${T.party}</label><input class="in" data-f="party" value="${esc(doc.party || '')}" ${L ? 'disabled' : ''}></div>` : ''}
@@ -2247,7 +2298,7 @@ async function renderPending(){
       ${l.map(({ d, a, b }) => `<tr><td><a class="tl" href="#/d/${d.id}">${esc(d.title || 'بدون عنوان')}</a></td><td>${esc(typeLabel(d))}</td><td>${fmtDate(d.doc_date)}</td>
         <td>${d.deadline ? `<span class="bdg ${d.deadline < today ? 'suspended' : d.deadline === today ? 'pending' : 'draft'}">${fmtDate(d.deadline)}${d.deadline < today ? ' — انتهت' : d.deadline === today ? ' — اليوم' : ''}</span>` : '—'}</td>
         <td>${progCell(d)}</td><td><b>${b - a}</b></td>
-        <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm ok" data-act="send" data-id="${d.id}">${icon('msg', 14)} إرسال</button><button class="btn sm" data-act="copy" data-id="${d.id}">${icon('link', 14)}</button><a class="btn sm" href="#/d/${d.id}">فتح</a></div></td></tr>`).join('')}
+        <td><div class="row" style="flex-wrap:nowrap">${can(d.doc_type, 'edit') ? `<button class="btn sm ok" data-act="send" data-id="${d.id}">${icon('msg', 14)} إرسال</button>` : ''}<button class="btn sm" data-act="copy" data-id="${d.id}">${icon('link', 14)}</button><a class="btn sm" href="#/d/${d.id}">فتح</a></div></td></tr>`).join('')}
     </tbody></table></div>`;
   };
   const l0 = all(); const rem = l0.reduce((s, x) => s + x.b - x.a, 0);
@@ -2255,7 +2306,7 @@ async function renderPending(){
   const body = `<div class="sumrow"><div><b>${l0.length}</b><span>مستند بانتظار التوقيع</span></div><div><b>${rem}</b><span>توقيع متبقٍّ</span></div><div><b>${l0.filter(x => x.d.deadline && x.d.deadline < todayISO()).length}</b><span>تجاوز آخر موعد</span></div></div>
     <div class="toolbar"><input class="in" id="q" placeholder="بحث بالعنوان أو النوع"><div class="chips"><button class="chip on" data-act="f" data-f="all">الكل</button>${types.map(k => `<button class="chip" data-act="f" data-f="${k}">${TYPES[k] ? TYPES[k].plural : k}</button>`).join('')}</div></div>
     <div id="rows">${rowsHTML()}</div>`;
-  shell('pending', 'بانتظار التوقيع', body, `<button class="btn pri" data-act="newAny">${icon('plus')} مستند جديد</button>`);
+  shell('pending', 'بانتظار التوقيع', body, myTypes('edit').length ? `<button class="btn pri" data-act="newAny">${icon('plus')} مستند جديد</button>` : '');
   bindActs({
     newAny: () => chooseTypeModal(),
     f: el => { ui.t = el.dataset.f; $$('.chip').forEach(c => c.classList.toggle('on', c === el)); $('#rows').innerHTML = rowsHTML(); },
@@ -2292,7 +2343,7 @@ async function renderLog(){
     if(ui.q) l = l.filter(s => (s.signer_name + ' ' + s.signer_national_id + ' ' + dm.get(s.document_id).title).includes(ui.q));
     if(!l.length) return `<div class="card empty">لا توجد توقيعات ${ui.q || ui.t !== 'all' ? 'مطابقة' : 'بعد'}.</div>`;
     return `<p class="hint">آخر ${l.length} توقيع (الأحدث أولاً)</p><div class="tbl-w"><table class="tbl"><thead><tr><th>م</th><th>الموظفة</th><th>السجل المدني</th><th>المستند</th><th>النوع</th><th>تاريخ ووقت التوقيع</th><th>التوقيع</th><th></th></tr></thead><tbody>
-      ${l.map((s, i) => { const d = dm.get(s.document_id); return `<tr><td>${i + 1}</td><td><b>${esc(s.signer_name)}</b></td><td>${esc(s.signer_national_id)}</td><td><a class="tl" href="#/d/${d.id}">${esc(d.title || 'بدون عنوان')}</a></td><td>${esc(typeLabel(d))}</td><td>${fmtDT(s.signed_at)}</td><td>${s.signature_image ? `<img src="${s.signature_image}" alt="" style="height:26px;max-width:80px;object-fit:contain">` : icon('check', 16)}</td><td><button class="btn sm dg" data-act="unsignL" data-sid="${s.id}" title="إلغاء التوقيع لإعادته">${icon('refresh', 14)} إلغاء</button></td></tr>`; }).join('')}
+      ${l.map((s, i) => { const d = dm.get(s.document_id); return `<tr><td>${i + 1}</td><td><b>${esc(s.signer_name)}</b></td><td>${esc(s.signer_national_id)}</td><td><a class="tl" href="#/d/${d.id}">${esc(d.title || 'بدون عنوان')}</a></td><td>${esc(typeLabel(d))}</td><td>${fmtDT(s.signed_at)}</td><td>${s.signature_image ? `<img src="${s.signature_image}" alt="" style="height:26px;max-width:80px;object-fit:contain">` : icon('check', 16)}</td><td>${can(d.doc_type, 'del') ? `<button class="btn sm dg" data-act="unsignL" data-sid="${s.id}" title="إلغاء التوقيع لإعادته">${icon('refresh', 14)} إلغاء</button>` : ''}</td></tr>`; }).join('')}
     </tbody></table></div>`;
   };
   const view = () => ui.tab === 'docs' ? docsHTML() : sigsHTML();
@@ -2310,7 +2361,7 @@ async function renderLog(){
     tab: async el => {
       ui.tab = el.dataset.t; $$('.tab').forEach(t => t.classList.toggle('on', t === el)); $('#sChips').hidden = ui.tab !== 'docs'; $('#rows').innerHTML = view();
       if(ui.tab === 'sigs' && !ui.sigs){
-        const { data, error } = await sb.from('imdaa_signatures').select('*').order('signed_at', { ascending: false }).limit(1000);
+        const { data, error } = await sb.from(T_SIG()).select('*').order('signed_at', { ascending: false }).limit(1000);
         if(error) return toast(errMsg(error), 'err');
         ui.sigs = data || []; if(ui.tab === 'sigs') $('#rows').innerHTML = view();
       }
@@ -2373,9 +2424,10 @@ function importPreview(rows, onDone){
     m.remove(); toast(`تم استيراد ${payload.length} موظفة`, 'ok'); onDone();
   };
 }
-async function reloadEmployees(){ const { data } = await sb.from('imdaa_employees').select('*').order('name'); S.employees = data || []; }
+async function reloadEmployees(){ const { data } = await sb.from(T_EMP()).select('*').order('name'); S.employees = data || []; }
 
 function renderEmployees(){
+  if(!canAlso('emp')) return go('#/');
   const ui = { q: '' };
   const tableHTML = () => {
     const list = ui.q ? S.employees.filter(e => (e.name + ' ' + e.national_id + ' ' + (e.job_title || '') + ' ' + (e.phone || '')).includes(ui.q)) : S.employees;
@@ -2472,8 +2524,96 @@ function renderEmployees(){
   };
 }
 
+/* =================== صلاحيات دخول الموظفات =================== */
+const LEVELS = [['', 'لا تظهر لها'], ['view', 'اطلاع وطباعة فقط'], ['edit', 'إنشاء وتعديل وإرسال'], ['full', 'كامل مع الحذف وإلغاء التوقيع']];
+async function renderPerm(){
+  if(S.staff) return go('#/');
+  const h0 = location.hash, { data, error } = await sb.rpc('imdaa_staff_list'); if(location.hash !== h0) return;
+  if(error) return shell('perm', 'صلاحيات الدخول', `<div class="note wr">${icon('shield', 16)} ${/imdaa_staff_list|schema cache|does not exist/i.test(error.message || '') ? 'لتفعيل هذه الصفحة شغّلي كود تحديث الصلاحيات في Supabase، ثم حدّثي الصفحة.' : esc(errMsg(error))}</div>`);
+  const list = (data || []).map(x => ({ ...x, e: S.employees.find(e => e.id === x.employee_id) })).filter(x => x.e);
+  const names = (p, l) => Object.entries(TYPES).filter(([k]) => (p.types || {})[k] === l).map(([, t]) => t.plural);
+  const sum = p => { const e = names(p, 'edit'), v = names(p, 'view'), n = Object.keys(TYPES).length, u = names(p, 'full'), x = [p.emp && 'إدارة الموظفات'].filter(Boolean);
+    return [u.length && `<div><b>كامل مع الحذف:</b> ${u.length === n ? 'كل الأيقونات' : u.join('، ')}</div>`, e.length && `<div><b>إنشاء وتعديل:</b> ${e.length === n ? 'كل الأيقونات' : e.join('، ')}</div>`, v.length && `<div><b>اطلاع:</b> ${v.length === n ? 'كل الأيقونات' : v.join('، ')}</div>`, x.length && `<div><b>وأيضاً:</b> ${x.join('، ')}</div>`].filter(Boolean).join(''); };
+  const state = x => !x.active ? '<span class="bdg suspended">موقوفة</span>' : x.linked ? '<span class="bdg active">مفعّلة</span>' : x.code_pending ? '<span class="bdg pending">بانتظار التفعيل</span>' : '<span class="bdg pending">تحتاج رمزاً جديداً</span>';
+  shell('perm', 'صلاحيات الدخول', `<div class="note in2">${icon('shield', 16)} الموظفة المضافة هنا تدخل المنصة بسجلها المدني وكلمة مرور تختارها، وترى ما تحددينه لها فقط. التوقيع عبر الرابط لا يحتاج إلى صلاحية.</div>
+    <h3 class="sec-t">${icon('table')} الأيقونات والموظفات المسؤولات</h3>
+    <div class="pmicgrid">${Object.entries(TYPES).map(([k, t]) => { const w = list.filter(x => (x.perms.types || {})[k]); return `<div class="pmicg" style="--c:${t.color}"><div class="pmich"><span>${icon(t.icon, 20)}</span><b>${t.plural}</b></div>
+      <div class="pmicw">${w.map(x => `<button type="button" class="pmicp" data-act="edit" data-id="${x.employee_id}" title="تعديل صلاحياتها"><b>${esc(x.e.name)}</b><small>${LEVELS.find(l => l[0] === x.perms.types[k])[1]}${x.active ? '' : ' — موقوفة'}</small></button>`).join('') || '<span class="mut">لم تُسند لأحد، وتبقى لديكِ</span>'}</div>
+      <button class="btn sm" data-act="give" data-k="${k}">${icon('plus', 14)} إسناد إلى موظفة</button></div>`; }).join('')}</div>
+    <h3 class="sec-t">${icon('key')} الموظفات ورموز الدخول</h3>
+    ${list.length ? `<div class="plist prm">${list.map(x => `<div class="card prow"><div class="row" style="justify-content:space-between"><div><b>${esc(x.e.name)}</b> <span class="mut">${esc(x.e.job_title || '')}</span></div>${state(x)}</div><div class="psum">${sum(x.perms)}</div>
+      <div class="row"><button class="btn sm" data-act="edit" data-id="${x.employee_id}">${icon('edit', 14)} تعديل الصلاحيات</button><button class="btn sm" data-act="code" data-id="${x.employee_id}">${icon('key', 14)} ${x.linked ? 'نسيت كلمة المرور؟ رمز جديد' : 'رمز تفعيل جديد'}</button><button class="btn sm" data-act="tog" data-id="${x.employee_id}">${x.active ? 'إيقاف مؤقت' : 'إعادة تفعيل'}</button><button class="btn sm dg" data-act="rm" data-id="${x.employee_id}">${icon('trash', 14)} إزالة</button></div></div>`).join('')}</div>`
+      : `<div class="card empty">${icon('users', 44)}<p>لم تُمنح أي موظفة صلاحية دخول بعد.</p><button class="btn pri" data-act="add">${icon('plus')} إضافة صلاحية</button></div>`}`, `<button class="btn pri" data-act="add">${icon('plus')} إضافة صلاحية</button>`);
+  const find = el => list.find(x => x.employee_id === el.dataset.id);
+  const run = async (fn, args, msg) => { const { data, error } = await sb.rpc(fn, args); if(error){ toast(errMsg(error), 'err'); return null; } if(msg) toast(msg, 'ok'); return { data }; };
+  const form = x => {
+    const free = S.employees.filter(e => e.active && !e.external_school && !list.some(l => l.employee_id === e.id)), p = x ? x.perms : { types: {} };
+    if(!x && !free.length) return toast(S.employees.length ? 'كل الموظفات النشطات لديهن صلاحية' : 'أضيفي الموظفات أولاً من صفحة الموظفات', 'err');
+    const m = modal(`<h3>${icon('shield')} ${x ? 'صلاحيات ' + esc(x.e.name) : 'إضافة صلاحية دخول'}</h3>
+      ${x ? '' : `<div class="fld"><label class="lb" for="pE">الموظفة</label><select class="in" id="pE"><option value="">اختاري الموظفة</option>${free.map(e => `<option value="${e.id}">${esc(e.name)}${e.job_title ? ' — ' + esc(e.job_title) : ''}</option>`).join('')}</select></div>`}
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><b>صلاحية كل أيقونة</b><span class="row"><button type="button" class="btn sm" data-all="full">كامل للكل</button><button type="button" class="btn sm" data-all="view">اطلاع للكل</button><button type="button" class="btn sm" data-all="">إخفاء الكل</button></span></div>
+      <div class="pgrid">${Object.entries(TYPES).map(([k, t]) => { const c = (p.types || {})[k] || ''; return `<div class="pgr" style="--c:${t.color}" data-lv="${c}"><label for="p_${k}"><span>${icon(t.icon, 20)}</span>${t.plural}</label><select class="in" id="p_${k}" data-pt="${k}">${LEVELS.map(([v, l]) => `<option value="${v}" ${c === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`; }).join('')}</div>
+      <label class="ack"><input type="checkbox" id="pM" ${p.emp ? 'checked' : ''}><span>إدارة الموظفات<small class="mut" style="display:block;font-weight:400">إضافة وتعديل وحذف، وظهور السجل المدني كاملاً</small></span></label>
+      <p class="hint">الإعدادات والترويسة ومنح الصلاحيات تبقى لمسؤول المنصة وحده.</p><div class="err" id="pX"></div>
+      <div class="acts"><button class="btn pri" id="pS">حفظ</button><button class="btn" id="pC">إلغاء</button></div>`, { wide: true });
+    m.querySelectorAll('[data-all]').forEach(b => b.onclick = () => m.querySelectorAll('[data-pt]').forEach(i => { i.value = b.dataset.all; mark(i); }));
+    const mark = i => i.closest('.pgr').dataset.lv = i.value; m.querySelectorAll('[data-pt]').forEach(i => i.onchange = () => mark(i));
+    m.querySelector('#pC').onclick = () => m.remove();
+    m.querySelector('#pS').onclick = async ev => {
+      const id = x ? x.employee_id : m.querySelector('#pE').value, er = t => m.querySelector('#pX').textContent = t; if(!id) return er('اختاري الموظفة');
+      const types = {}; m.querySelectorAll('[data-pt]').forEach(i => { if(i.value) types[i.dataset.pt] = i.value; });
+      const perms = { types, emp: m.querySelector('#pM').checked }; if(!Object.keys(types).length && !perms.emp) return er('اختاري صلاحية واحدة على الأقل');
+      ev.target.disabled = true; const { data, error } = await sb.rpc('imdaa_staff_save', { p_emp: id, p_perms: perms });
+      if(error){ ev.target.disabled = false; return er(errMsg(error)); }
+      m.remove(); toast('تم حفظ الصلاحيات', 'ok'); await renderPerm(); if(data) staffCode(S.employees.find(e => e.id === id), data);
+    };
+  };
+  /* إسناد أيقونة واحدة لموظفة، مع بقاء صلاحياتها الأخرى */
+  const give = k => {
+    const t = TYPES[k], free = S.employees.filter(e => e.active && !e.external_school); if(!free.length) return toast('أضيفي الموظفات أولاً من صفحة الموظفات', 'err');
+    const m = modal(`<h3>${icon(t.icon)} إسناد «${t.plural}» إلى موظفة</h3>
+      <div class="fld"><label class="lb" for="gE">الموظفة</label><select class="in" id="gE"><option value="">اختاري الموظفة</option>${free.map(e => `<option value="${e.id}">${esc(e.name)}${e.job_title ? ' — ' + esc(e.job_title) : ''}</option>`).join('')}</select></div>
+      <div class="fld"><label class="lb" for="gL">ما تستطيعه في هذه الأيقونة</label><select class="in" id="gL">${LEVELS.slice(1).map(([v, l]) => `<option value="${v}" ${v === 'edit' ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <p class="hint" id="gH">بعد الحفظ يظهر رمز التفعيل لترسليه إليها.</p><div class="err" id="gX"></div><div class="acts"><button class="btn pri" id="gS">حفظ</button><button class="btn" id="gC">إلغاء</button></div>`);
+    const cur = () => list.find(x => x.employee_id === m.querySelector('#gE').value);
+    m.querySelector('#gE').onchange = () => { const x = cur(); if(x && (x.perms.types || {})[k]) m.querySelector('#gL').value = x.perms.types[k]; m.querySelector('#gH').textContent = x ? (x.linked ? 'لديها حساب مفعّل، وستظهر لها الأيقونة عند تحديث صفحتها. لا تحتاج رمزاً جديداً.' : 'لديها رمز سابق لم تفعّله. إن ضاع فأنشئي لها رمزاً جديداً من قائمة الموظفات.') : 'بعد الحفظ يظهر رمز التفعيل لترسليه إليها.'; };
+    m.querySelector('#gC').onclick = () => m.remove();
+    m.querySelector('#gS').onclick = async ev => {
+      const id = m.querySelector('#gE').value, er = z => m.querySelector('#gX').textContent = z; if(!id) return er('اختاري الموظفة'); const x = cur(); ev.target.disabled = true;
+      const { data, error } = await sb.rpc('imdaa_staff_save', { p_emp: id, p_perms: { emp: !!(x && x.perms.emp), types: { ...((x && x.perms.types) || {}), [k]: m.querySelector('#gL').value } } });
+      if(error){ ev.target.disabled = false; return er(errMsg(error)); }
+      m.remove(); toast('تم إسناد ' + t.plural, 'ok'); await renderPerm(); if(data) staffCode(S.employees.find(e => e.id === id), data);
+    };
+  };
+  bindActs({
+    give: el => give(el.dataset.k),
+    add: () => form(null), edit: el => form(find(el)),
+    code: async el => { const x = find(el); if(x.linked && !await confirmBox(`إنشاء رمز جديد لـ «${esc(x.e.name)}» لتعيين كلمة مرور جديدة؟`, 'إنشاء')) return; const r = await run('imdaa_staff_code', { p_emp: x.employee_id }); if(r){ await renderPerm(); staffCode(x.e, r.data); } },
+    tog: async el => { const x = find(el); if(await run('imdaa_staff_active', { p_emp: x.employee_id, p_on: !x.active }, x.active ? 'تم إيقاف الدخول' : 'أُعيد تفعيل الدخول')) renderPerm(); },
+    rm: async el => { const x = find(el); if(await confirmBox(`إزالة صلاحية دخول «${esc(x.e.name)}»؟ تبقى ضمن الموظفات، وتبقى مستنداتها وتوقيعاتها.`, 'إزالة', true) && await run('imdaa_staff_remove', { p_emp: x.employee_id }, 'أُزيلت الصلاحية')) renderPerm(); }
+  });
+}
+function staffCode(e, code){
+  const url = location.origin + location.pathname + '#/activate', ph = phoneNorm(e.phone), msg = `الأستاذة ${e.name}\nمُنحتِ صلاحية الدخول إلى ${PLATFORM_NAME} — ${settings().school_name || S.school.name}\nافتحي الرابط، وأدخلي سجلك المدني ورمز التفعيل، ثم اختاري كلمة مرورك:\n${url}\nرمز التفعيل: ${code}\nالرمز صالح 7 أيام ويُستخدم مرة واحدة.`;
+  const m = modal(`<h3>${icon('key')} رمز تفعيل ${esc(e.name)}</h3><p style="margin-top:0">أرسليه إلى الموظفة نفسها. يصلح مرة واحدة خلال 7 أيام، ولن يظهر مرة أخرى.</p>
+    <div class="in" id="stc" style="direction:ltr;text-align:center;font-size:24px;font-weight:800;letter-spacing:3px;user-select:all;padding:12px 6px">${esc(code)}</div>
+    <div class="acts" style="margin-top:14px">${ph ? `<a class="btn ok" target="_blank" rel="noopener" href="https://wa.me/${waPhone(ph)}?text=${encodeURIComponent(msg)}">${icon('send', 15)} واتساب</a><a class="btn" href="${esc(smsHref([ph], msg))}">${icon('msg', 15)} SMS</a>` : ''}<button class="btn" id="stM">${icon('clip', 15)} نسخ الرسالة</button><button class="btn pri" id="stX">تم</button></div>`, { sticky: true });
+  m.querySelector('#stM').onclick = () => copyText(msg, 'تم نسخ الرسالة'); m.querySelector('#stX').onclick = () => m.remove();
+}
+/* حساب الموظفة: تغيير كلمة المرور */
+function renderMe(){
+  if(!S.staff) return go('#/settings');
+  const p = S.staff.perms;
+  shell('me', 'حسابي', `<div class="card" style="max-width:560px"><h3>${icon('shield')} صلاحياتي</h3><div class="plist">${myTypes().map(([k, t]) => `<div class="pitem"><div class="nm">${t.plural}</div><span class="mut">${LEVELS.find(l => l[0] === p.types[k])[1]}</span></div>`).join('')}${p.emp ? '<div class="pitem"><div class="nm">إدارة الموظفات</div></div>' : ''}</div></div>
+    <form class="card" id="meF" style="max-width:560px"><h3>${icon('key')} تغيير كلمة المرور</h3><div class="grid2">${pwField('pass', 'كلمة المرور الجديدة', 'new-password')}${pwField('pass2', 'تأكيد كلمة المرور', 'new-password')}</div><div class="err" id="meE"></div><button class="btn pri">حفظ</button></form>`);
+  $('#meF').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), er = t => $('#meE').textContent = t; er('');
+    if(f.pass.length < 8) return er('كلمة المرور 8 أحرف على الأقل'); if(f.pass !== f.pass2) return er('كلمتا المرور غير متطابقتين');
+    const { error } = await sb.auth.updateUser({ password: f.pass }); if(error) return er(errMsg(error)); e.target.reset(); toast('تم تغيير كلمة المرور', 'ok'); };
+}
+
 /* =================== الإعدادات =================== */
 function renderSettings(){
+  if(S.staff) return go('#/me');
   const st = S.school.settings = S.school.settings || {};
   const fld = (k, l, ph='') => `<div class="fld"><label class="lb">${l}</label><input class="in" data-s="${k}" value="${esc(st[k] || '')}" placeholder="${esc(ph)}"></div>`;
   const body = `<div class="docgrid"><div>
@@ -2592,6 +2732,8 @@ async function route(){
     case 'log': return renderLog();
     case 'emp': return renderEmployees();
     case 'settings': return renderSettings();
+    case 'perm': return renderPerm();
+    case 'me': return renderMe();
     default: await renderDashboard(); if(S.newCode){ const c = S.newCode; S.newCode = null; showCode(c); }
   }
 }
